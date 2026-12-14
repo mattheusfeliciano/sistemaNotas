@@ -1,6 +1,10 @@
-export type Model = 'prova-trabalhos' | 'projeto' | 'teorica-pratica'
-export type Scores = { prova?: number; trabalhos: (number | undefined)[]; projeto?: number; teorica?: number; pratica?: number }
+export type Model = 'prova-trabalhos' | 'projeto' | 'teorica-pratica' | 'nota-unica' | 'office'
+export type Scores = { prova?: number; trabalhos: (number | undefined)[]; projeto?: number; teorica?: number; pratica?: number; notaUnica?: number; word?: number; excel?: number; powerpoint?: number }
+export type AttendanceStatus = 'presente' | 'falta'
+export type Weekday = 'segunda' | 'terca' | 'quarta' | 'quinta' | 'sexta' | 'sabado' | 'domingo'
+export type AttendanceSession = { id: string; date: string; attendance: Record<string, AttendanceStatus>; weekday?: Weekday; occurrence?: number; lessonNumber?: number; holidayAdjusted?: boolean }
 export type Student = { id: string; name: string; callNumber?: string; scores: Record<string, Scores> }
 export type Module = { id: string; name: string; order: number; status: 'andamento' | 'concluido'; model: Model }
-export type ClassGroup = { id: string; name: string; course: string; students: Student[]; modules: Module[] }
-export type AppData = { classes: ClassGroup[]; passingGrade: number; demo: boolean; schemaVersion: number }
+export type ClassGroup = { id: string; name: string; course: string; courseId?: string; teacherId?: string; weeklyLessons: 1 | 2; weekdays: Weekday[]; startDate?: string; startTime?: string; endTime?: string; students: Student[]; modules: Module[]; attendanceSessions: AttendanceSession[] }
+export type CatalogItem = { id: string; name: string }
+export type AppData = { classes: ClassGroup[]; courses: CatalogItem[]; teachers: CatalogItem[]; passingGrade: number; demo: boolean; schemaVersion: number }

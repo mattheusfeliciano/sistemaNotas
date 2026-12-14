@@ -3,7 +3,13 @@ import type { Model, Scores } from '../types'
 export function moduleAverage(model: Model, scores?: Scores): number | null {
   if (!scores) return null
   let values: number[] = []
-  if (model === 'prova-trabalhos') {
+  if (model === 'nota-unica') {
+    if (scores.notaUnica === undefined) return null
+    values = [scores.notaUnica]
+  } else if (model === 'office') {
+    if (scores.word === undefined || scores.excel === undefined || scores.powerpoint === undefined) return null
+    values = [scores.word, scores.excel, scores.powerpoint]
+  } else if (model === 'prova-trabalhos') {
     if (scores.prova === undefined) return null
     values = [scores.prova, ...scores.trabalhos.filter((v): v is number => v !== undefined)]
   } else if (model === 'projeto') {

@@ -5,7 +5,12 @@ Aplicação web para professores organizarem turmas, alunos, módulos e notas. O
 ## Recursos
 
 - Cadastro, edição, pesquisa e exclusão de turmas e alunos.
-- Módulos com três modelos: prova e trabalhos, projeto final ou teórica e prática.
+- Módulos com modelos de avaliação para prova e trabalhos, projeto final, teórica e prática, nota única e Office.
+- Curso Informática Profissional com seis matérias padronizadas; Word, Excel e PowerPoint compõem a média de Office, que conta uma vez na média simples das seis matérias.
+- Frequência por aula, com consulta de presenças e faltas por aluno.
+- Calendário automático de 48 aulas por dia semanal escolhido, com feriados nacionais pulados e término estendido para completar a carga.
+- Reagendamento de uma aula recalcula as próximas daquela sequência semanal.
+- Cursos e professores padronizados em cadastros do professor; cada turma informa curso, professor responsável, dias da semana e horários de início e término.
 - Cálculo de médias que ignora campos vazios e exige as avaliações obrigatórias.
 - Indicadores de aprovado, recuperação, reprovado e pendente.
 - Exportação de notas em CSV e backup/restauração em JSON.
@@ -40,11 +45,15 @@ cp .env.example .env.local
    Essas variáveis são incorporadas ao site durante o build. Nunca use uma chave `secret` ou `service_role` no navegador, no `.env.local` ou nas variáveis `VITE_*`.
 
 4. No Supabase, abra **SQL Editor → New query**, cole o conteúdo de [`supabase/migrations/202612100001_initial_schema.sql`](supabase/migrations/202612100001_initial_schema.sql) e execute uma vez no projeto novo. Ela cria perfis, turmas, alunos, módulos, notas, relações, índices, trigger de perfil e políticas RLS. Não execute essa migration novamente em um banco onde as tabelas já existem.
-5. Em **Authentication → Sign In / Providers**, confirme que o provedor **Email** está habilitado.
-6. Em **Authentication → URL Configuration**, configure:
+5. Aplique [`supabase/migrations/202612140001_attendance_and_class_catalogs.sql`](supabase/migrations/202612140001_attendance_and_class_catalogs.sql) para criar os cadastros de cursos e professores e as tabelas de frequência.
+6. Aplique [`supabase/migrations/202612140003_class_schedule.sql`](supabase/migrations/202612140003_class_schedule.sql) para habilitar dias e horários nas turmas. Em projetos novos, execute as migrations por ordem de timestamp; em bancos existentes, aplique somente as migrations ainda não executadas.
+7. Aplique [`supabase/migrations/202612140004_course_lesson_calendar.sql`](supabase/migrations/202612140004_course_lesson_calendar.sql) para armazenar o calendário calculado e suas alterações.
+8. Aplique [`supabase/migrations/202612140005_it_professional_grading.sql`](supabase/migrations/202612140005_it_professional_grading.sql) para habilitar os modelos de nota única e Office.
+9. Em **Authentication → Sign In / Providers**, confirme que o provedor **Email** está habilitado.
+10. Em **Authentication → URL Configuration**, configure:
    - **Site URL**: endereço principal publicado, por exemplo `https://seu-projeto.pages.dev`.
    - **Redirect URLs**: `http://localhost:5173/**`, o endereço principal publicado e os endereços de preview que serão usados para confirmar e-mail. Para previews do Pages, é possível permitir o padrão `https://*.seu-projeto.pages.dev/**`; prefira endereços exatos sempre que possível.
-7. Com `.env.local` preenchido, inicie o Vite:
+11. Com `.env.local` preenchido, inicie o Vite:
 
    ```bash
    npm run dev
@@ -52,7 +61,7 @@ cp .env.example .env.local
 
    Se as variáveis forem alteradas com o servidor aberto, pare e inicie `npm run dev` novamente para carregá-las.
 
-8. Crie uma conta pela tela de login. Se a confirmação de e-mail estiver ativada, abra o link recebido antes de entrar. Depois de confirmar, valide que consegue criar uma turma, cadastrar um aluno e salvar notas.
+12. Crie uma conta pela tela de login. Se a confirmação de e-mail estiver ativada, abra o link recebido antes de entrar. Depois de confirmar, cadastre cursos e professores em **Preferências**, crie uma turma com início, dias e horários, cadastre um aluno e registre uma aula na aba **Frequência**.
 
 O trigger cria automaticamente o perfil do usuário no cadastro. As tabelas têm RLS: cada professor só pode acessar os registros das próprias turmas. Não desative RLS para corrigir problemas de conexão.
 
@@ -123,6 +132,8 @@ Consulte a documentação oficial de [configuração de build do Pages](https://
 Os dados ficam no Postgres do Supabase e são carregados após o login. Ao criar, editar ou excluir dados, o app sincroniza as alterações com o Supabase; entrar com a mesma conta em outro navegador carrega os dados dessa conta. O deploy do site e a migration do banco são etapas separadas: publicar uma nova versão frontend não aplica mudanças no schema do banco.
 
 As políticas RLS vinculam turmas ao usuário autenticado e protegem alunos, módulos e notas por meio da turma. A sessão é gerenciada pelo Supabase Auth. Para conferir o isolamento, crie duas contas de teste: cadastre uma turma na primeira, entre com a segunda e confirme que a turma não aparece. Não use dados reais de alunos para esse teste.
+
+O calendário automático considera feriados nacionais fixos e a Paixão de Cristo (Sexta-feira Santa), calculada pela data da Páscoa. Pontos facultativos e feriados estaduais ou municipais não são removidos automaticamente. A referência anual é o [calendário de feriados nacionais do MGI](https://www.gov.br/gestao/pt-br/assuntos/noticias/2025/dezembro/confira-o-calendario-oficial-de-feriados-nacionais-e-pontos-facultativos-em-2026/); as datas nacionais fixas também constam na [Lei nº 662/1949](https://www.planalto.gov.br/ccivil_03/leis/l0662.htm) e na [Lei nº 14.759/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14759.htm).
 
 Use **Backup JSON** para baixar uma cópia dos dados e **Restaurar** para importá-la. O backup continua útil para cópia e migração manual dos dados.
 

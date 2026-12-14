@@ -1,37 +1,43 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { ArrowLeft, BookOpen, Check, ChevronDown, Download, GraduationCap, LayoutDashboard, LogOut, Pencil, Plus, Search, Settings2, Trash2, Upload, Users, X } from 'lucide-react'
-import type { AppData, ClassGroup, Model, Module, Scores, Student } from './types'
+import type { AppData, AttendanceStatus, ClassGroup, Model, Module, Scores, Student, Weekday } from './types'
 import { loadWorkspace, persistWorkspaceDiff } from './services/database'
+import ClassScheduleFields, { weekdayLabels, weekdays } from './features/turmas/components/ClassScheduleFields'
+import { createDefaultModulesForCourse } from './features/turmas/utils/courseCurricula'
+import ConfirmDialog from './components/overlays/ConfirmDialog'
 import { useAuth } from './features/auth/AuthContext'
 import { courseAverage, moduleAverage, performance, validScore } from './utils/grades'
+import { dateKey, generateCourseLessons, isValidDateKey, recalculateFutureLessons, rescheduleLesson } from './utils/schedule'
 
-const modelLabels: Record<Model, string> = { 'prova-trabalhos': 'Prova + trabalhos', projeto: 'Projeto final', 'teorica-pratica': 'Teórica + prática' }
+const modelLabels: Record<Model, string> = { 'prova-trabalhos': 'Prova + trabalhos', projeto: 'Projeto final', 'teorica-pratica': 'Teórica + prática', 'nota-unica': 'Nota da matéria', office: 'Office · Word, Excel e PowerPoint' }
 const uid = () => crypto.randomUUID()
 const emptyScores = (): Scores => ({ trabalhos: [] })
 const averageText = (n: number | null) => n === null ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+type Confirmation = { title: string; description: string; confirmLabel: string; onConfirm: () => Promise<void> }
 
 export default function App() {
   const { user, signOut } = useAuth()
-  const [data, setData] = useState<AppData>({ classes: [], passingGrade: 7, demo: false, schemaVersion: 2 })
+  const [data, setData] = useState<AppData>({ classes: [], courses: [], teachers: [], passingGrade: 7, demo: false, schemaVersion: 5 })
   const dataRef = useRef(data)
   const writeQueue = useRef(Promise.resolve())
   const [loadingData, setLoadingData] = useState(true)
-  const [workspaceError, setWorkspaceError] = useState(false)
+  const [workspaceError, setWorkspaceError] = useState('')
   const [saving, setSaving] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<'notas' | 'alunos'>('notas')
-  const [modal, setModal] = useState<'class' | 'student' | 'module' | 'settings' | null>(null)
+  const [tab, setTab] = useState<'notas' | 'alunos' | 'frequencia'>('notas')
+  const [modal, setModal] = useState<'class' | 'student' | 'student-edit' | 'module' | 'settings' | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [sort, setSort] = useState<'name' | 'call'>('name')
   const selected = data.classes.find((group) => group.id === selectedId) ?? null
   const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(''), 2600) }
   useEffect(() => {
     let active = true
     setLoadingData(true)
-    loadWorkspace().then((workspace) => { if (active) { dataRef.current = workspace; setData(workspace); setWorkspaceError(false); setError('') } }).catch(() => { if (active) setWorkspaceError(true) }).finally(() => { if (active) setLoadingData(false) })
+    loadWorkspace().then((workspace) => { if (active) { dataRef.current = workspace; setData(workspace); setWorkspaceError(''); setError('') } }).catch((reason: unknown) => { if (active) setWorkspaceError(workspaceFailureMessage(reason)) }).finally(() => { if (active) setLoadingData(false) })
     return () => { active = false }
   }, [user.id])
 
@@ -61,24 +67,46 @@ export default function App() {
   }
 
   async function saveClass(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get('name') ?? '').trim(); const course = String(form.get('course') ?? '').trim()
-    if (!name || !course) { setError('Preencha o nome da turma e o curso.'); return }
-    const saved = editingId ? await update({ ...data, classes: data.classes.map((group) => group.id === editingId ? { ...group, name, course } : group) }) : await update({ ...data, demo: false, classes: [...data.classes, { id: uid(), name, course, students: [], modules: [] }] })
+    event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get('name') ?? '').trim(); const courseId = String(form.get('courseId') ?? ''); const teacherId = String(form.get('teacherId') ?? ''); const weeklyLessons = Number(form.get('weeklyLessons')); const courseEntry = data.courses.find((item) => item.id === courseId); const day1 = String(form.get('weekday1') ?? '') as Weekday; const day2 = String(form.get('weekday2') ?? '') as Weekday; const startDate = String(form.get('startDate') ?? ''); const startTime = String(form.get('startTime') ?? ''); const endTime = String(form.get('endTime') ?? '')
+    const selectedWeekdays = weeklyLessons === 2 ? [day1, day2] : [day1]
+    if (!name || name.length > 120 || !courseEntry || !data.teachers.some((item) => item.id === teacherId) || ![1, 2].includes(weeklyLessons) || selectedWeekdays.some((day) => !weekdays.includes(day)) || new Set(selectedWeekdays).size !== selectedWeekdays.length || !isValidDateKey(startDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || endTime <= startTime) { setError('Confira o nome, curso, professor, início, dias e horários da turma.'); return }
+    const schedule = { weeklyLessons: weeklyLessons as 1 | 2, weekdays: selectedWeekdays, startDate, startTime, endTime }
+    const currentClass = data.classes.find((group) => group.id === editingId)
+    const generatedLessons = generateCourseLessons(startDate, selectedWeekdays, 48, uid)
+    const defaultModules = createDefaultModulesForCourse(courseEntry.name, uid)
+    const scheduleChanged = Boolean(currentClass && (currentClass.startDate !== startDate || currentClass.weeklyLessons !== weeklyLessons || JSON.stringify(currentClass.weekdays) !== JSON.stringify(selectedWeekdays)))
+    const today = dateKey(new Date())
+    const attendanceSessions = currentClass ? scheduleChanged ? (!currentClass.startDate && currentClass.attendanceSessions.length === 0 ? generatedLessons : recalculateFutureLessons(currentClass.attendanceSessions, currentClass.weekdays, startDate, selectedWeekdays, 48, today, uid)) : currentClass.attendanceSessions : generatedLessons
+    const saved = editingId ? await update({ ...data, classes: data.classes.map((group) => group.id === editingId ? { ...group, name, course: courseEntry.name, courseId, teacherId, ...schedule, modules: group.modules.length ? group.modules : defaultModules, attendanceSessions } : group) }) : await update({ ...data, demo: false, classes: [...data.classes, { id: uid(), name, course: courseEntry.name, courseId, teacherId, ...schedule, students: [], modules: defaultModules, attendanceSessions }] })
     if (!saved) return
     setModal(null); setEditingId(null); setError(''); notify(editingId ? 'Turma atualizada.' : 'Turma criada.')
   }
   async function saveStudent(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!selected) return
-    const form = new FormData(event.currentTarget); const name = String(form.get('name') ?? '').trim(); const callNumber = String(form.get('callNumber') ?? '').trim()
-    if (!name) { setError('Informe o nome completo do aluno.'); return }
-    const students = editingId ? selected.students.map((student) => student.id === editingId ? { ...student, name, callNumber } : student) : [...selected.students, { id: uid(), name, callNumber, scores: {} }]
-    if (!await mutateClass(selected.id, (group) => ({ ...group, students }))) return
-    setModal(null); setEditingId(null); setError(''); notify(editingId ? 'Aluno atualizado.' : 'Aluno cadastrado.')
+    const form = new FormData(event.currentTarget); const name = String(form.get('name') ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'); const callNumber = String(form.get('callNumber') ?? '').trim()
+    if (!name || name.length > 160) { setError('Informe o nome completo do aluno, com até 160 caracteres.'); return }
+    const comparisonName = normalizeStudentName(name)
+    const duplicate = selected.students.find((student) => student.id !== editingId && normalizeStudentName(student.name) === comparisonName)
+    if (duplicate) {
+      const editing = Boolean(editingId)
+      setConfirmation({ title: 'Nome já cadastrado', description: `Já existe um aluno chamado ${duplicate.name} nesta turma. ${editing ? 'Deseja salvar mesmo assim?' : 'Deseja cadastrar outro aluno com esse nome?'}`, confirmLabel: editing ? 'Salvar mesmo assim' : 'Cadastrar mesmo assim', onConfirm: () => persistStudent(name, callNumber) })
+      return
+    }
+    await persistStudent(name, callNumber)
+  }
+  async function persistStudent(name: string, callNumber: string) {
+    const group = dataRef.current.classes.find((item) => item.id === selectedId)
+    if (!group) return
+    const editing = Boolean(editingId)
+    if (editing && !group.students.some((student) => student.id === editingId)) { setError('Este aluno não está mais nesta turma. Atualize a página e tente novamente.'); return }
+    const students = editing ? group.students.map((student) => student.id === editingId ? { ...student, name, callNumber } : student) : [...group.students, { id: uid(), name, callNumber, scores: {} }]
+    if (!await mutateClass(group.id, (current) => ({ ...current, students }))) return
+    setModal(null); setEditingId(null); setError(''); notify(editing ? 'Aluno atualizado.' : 'Aluno cadastrado.')
   }
   async function saveModule(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!selected) return
     const form = new FormData(event.currentTarget); const name = String(form.get('name') ?? '').trim(); const model = String(form.get('model')) as Model; const status = String(form.get('status')) as Module['status']
-    if (!name || !['prova-trabalhos', 'projeto', 'teorica-pratica'].includes(model)) { setError('Informe um nome e um modelo válidos.'); return }
+    if (!name || !['prova-trabalhos', 'projeto', 'teorica-pratica', 'nota-unica', 'office'].includes(model)) { setError('Informe um nome e um modelo válidos.'); return }
     const existing = selected.modules.find((module) => module.id === editingId)
     const module: Module = { id: existing?.id ?? uid(), name, order: existing?.order ?? selected.modules.length + 1, model, status }
     if (!await mutateClass(selected.id, (group) => ({ ...group, modules: editingId ? group.modules.map((item) => item.id === editingId ? module : item) : [...group.modules, module].sort((a, b) => a.order - b.order) }))) return
@@ -90,62 +118,142 @@ export default function App() {
     return mutateClass(currentClass.id, (group) => ({ ...group, students: group.students.map((item) => item.id === student.id ? { ...item, scores: { ...item.scores, [module.id]: scores } } : item) }))
   }
   async function removeStudent(student: Student) {
-    if (!selected || !window.confirm(`Excluir ${student.name} e todo o seu histórico de notas?`)) return
-    if (await mutateClass(selected.id, (group) => ({ ...group, students: group.students.filter((item) => item.id !== student.id) }))) notify('Aluno excluído.')
+    if (!selected) return
+    setConfirmation({ title: 'Excluir aluno?', description: `Excluir ${student.name} e todo o histórico de notas e frequência?`, confirmLabel: 'Excluir aluno', onConfirm: async () => {
+      if (await mutateClass(selected.id, (group) => ({ ...group, students: group.students.filter((item) => item.id !== student.id), attendanceSessions: group.attendanceSessions.map((session) => { const attendance = { ...session.attendance }; delete attendance[student.id]; return { ...session, attendance } }) }))) {
+        setModal(null)
+        notify('Aluno excluído.')
+      }
+    } })
   }
   async function removeModule(module: Module) {
-    if (!selected || !window.confirm(`Excluir o módulo “${module.name}” e todas as notas registradas?`)) return
-    if (await mutateClass(selected.id, (group) => ({ ...group, modules: group.modules.filter((item) => item.id !== module.id), students: group.students.map((student) => { const scores = { ...student.scores }; delete scores[module.id]; return { ...student, scores } }) }))) notify('Módulo excluído.')
+    if (!selected) return
+    setConfirmation({ title: 'Excluir módulo?', description: `Excluir “${module.name}” e todas as notas registradas para este módulo?`, confirmLabel: 'Excluir módulo', onConfirm: async () => {
+      if (await mutateClass(selected.id, (group) => ({ ...group, modules: group.modules.filter((item) => item.id !== module.id), students: group.students.map((student) => { const scores = { ...student.scores }; delete scores[module.id]; return { ...student, scores } }) }))) notify('Módulo excluído.')
+    } })
   }
   async function removeClass(group: ClassGroup) {
-    if (!window.confirm(`Excluir “${group.name}”, os alunos e todos os registros?`)) return
-    if (!await update({ ...data, classes: data.classes.filter((item) => item.id !== group.id) })) return
-    if (selectedId === group.id) setSelectedId(null); notify('Turma excluída.')
+    setConfirmation({ title: 'Excluir turma?', description: `Excluir “${group.name}”, os alunos, as notas e todos os registros de frequência?`, confirmLabel: 'Excluir turma', onConfirm: async () => {
+      if (!await update({ ...dataRef.current, classes: dataRef.current.classes.filter((item) => item.id !== group.id) })) return
+      if (selectedId === group.id) setSelectedId(null)
+      notify('Turma excluída.')
+    } })
+  }
+  async function saveAttendance(date: string, studentId: string, status: AttendanceStatus | '') {
+    if (!selected || !isValidDateKey(date)) { setError('Selecione uma data válida para a aula.'); return }
+    const existing = selected.attendanceSessions.find((session) => session.date === date)
+    if (date > dateKey(new Date())) { setError('A presença pode ser lançada somente no dia da aula ou depois dela.'); return }
+    if (selected.startDate && !existing) { setError('Selecione uma aula do calendário do curso.'); return }
+    const session = existing ?? { id: uid(), date, attendance: {} }
+    const attendance = { ...session.attendance }
+    if (status) attendance[studentId] = status
+    else delete attendance[studentId]
+    if (await mutateClass(selected.id, (group) => ({ ...group, attendanceSessions: existing ? group.attendanceSessions.map((item) => item.id === session.id ? { ...item, attendance } : item) : [...group.attendanceSessions, { ...session, attendance }].sort((a, b) => b.date.localeCompare(a.date)) }))) notify('Frequência atualizada.')
+  }
+  async function moveLesson(sessionId: string, date: string): Promise<string | undefined> {
+    const group = dataRef.current.classes.find((item) => item.id === selectedId)
+    const session = group?.attendanceSessions.find((item) => item.id === sessionId)
+    if (!group || !session || !isValidDateKey(date) || date < dateKey(new Date())) { setError('Escolha uma data futura válida para a aula.'); return }
+    if (Object.keys(session.attendance).length) { setError('Esta aula já tem frequência registrada e não pode ser reagendada.'); return }
+    const result = rescheduleLesson(group.attendanceSessions, sessionId, date, group.weekdays, 48, uid)
+    if (!result) { setError('A nova data conflita com outra aula, ou esta aula não tem um calendário recorrente para recalcular.'); return }
+    if (await mutateClass(group.id, (current) => ({ ...current, weekdays: result.weekdays, attendanceSessions: result.lessons }))) {
+      setError('')
+      const movedDate = result.lessons.find((item) => item.id === sessionId)?.date
+      notify(movedDate === date ? 'Aula reagendada e próximas aulas recalculadas.' : 'A data escolhida era feriado nacional. A aula foi transferida para a próxima semana e o calendário foi recalculado.')
+      return movedDate
+    }
+    return undefined
+  }
+  async function addCatalog(kind: 'courses' | 'teachers', rawName: string) {
+    const name = rawName.trim()
+    const items = dataRef.current[kind]
+    if (!name || name.length > 160) { setError('Informe um nome com até 160 caracteres.'); return }
+    if (items.some((item) => item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) { setError('Esse nome já existe no cadastro.'); return }
+    if (await update({ ...dataRef.current, [kind]: [...items, { id: uid(), name }].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) })) { setError(''); notify(kind === 'courses' ? 'Curso cadastrado.' : 'Professor cadastrado.') }
+  }
+  async function removeCatalog(kind: 'courses' | 'teachers', id: string) {
+    if (dataRef.current.classes.some((group) => kind === 'courses' ? group.courseId === id : group.teacherId === id)) { setError('Este cadastro está vinculado a uma turma. Atualize a turma antes de excluir.'); return }
+    const label = kind === 'courses' ? 'curso' : 'professor'
+    setConfirmation({ title: `Excluir ${label}?`, description: `Excluir este ${label} do cadastro?`, confirmLabel: `Excluir ${label}`, onConfirm: async () => {
+      if (await update({ ...dataRef.current, [kind]: dataRef.current[kind].filter((item) => item.id !== id) })) { setError(''); notify(`${label[0].toUpperCase()}${label.slice(1)} excluído.`) }
+    } })
   }
   function exportBackup(scope?: ClassGroup) {
-    const payload = scope ? { schemaVersion: data.schemaVersion, passingGrade: data.passingGrade, classes: [scope] } : data
+    const payload = scope ? { ...data, classes: [scope], courses: data.courses.filter((item) => item.id === scope.courseId), teachers: data.teachers.filter((item) => item.id === scope.teacherId) } : data
     download(`${scope ? safeName(scope.name) : 'backup-ponto'}.json`, JSON.stringify(payload, null, 2), 'application/json')
   }
   function download(name: string, content: string, type: string) {
     const url = URL.createObjectURL(new Blob([content], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url)
   }
   function exportCsv(group: ClassGroup) {
-    const headers = ['Aluno', 'Chamada', ...group.modules.flatMap((module) => module.model === 'prova-trabalhos' ? [`${module.name} - Prova`, ...[0, 1, 2].map((i) => `${module.name} - Trabalho ${i + 1}`), `${module.name} - Média`] : module.model === 'projeto' ? [`${module.name} - Projeto`, `${module.name} - Média`] : [`${module.name} - Teórica`, `${module.name} - Prática`, `${module.name} - Média`]), 'Média geral']
-    const rows = group.students.map((student) => [student.name, student.callNumber ?? '', ...group.modules.flatMap((module) => { const scores = student.scores[module.id] ?? emptyScores(); const fields = module.model === 'prova-trabalhos' ? [scores.prova, ...[0, 1, 2].map((i) => scores.trabalhos[i])] : module.model === 'projeto' ? [scores.projeto] : [scores.teorica, scores.pratica]; return [...fields, moduleAverage(module.model, scores)] }), courseAverage(student, group.modules)])
+    const headers = ['Aluno', 'Chamada', ...group.modules.flatMap((module) => module.model === 'prova-trabalhos' ? [`${module.name} - Prova`, ...[0, 1, 2].map((i) => `${module.name} - Trabalho ${i + 1}`), `${module.name} - Média`] : module.model === 'projeto' ? [`${module.name} - Projeto`, `${module.name} - Média`] : module.model === 'nota-unica' ? [`${module.name} - Nota`, `${module.name} - Média`] : module.model === 'office' ? ['Word', 'Excel', 'PowerPoint', `${module.name} - Média`] : [`${module.name} - Teórica`, `${module.name} - Prática`, `${module.name} - Média`]), 'Média geral']
+    const rows = group.students.map((student) => [student.name, student.callNumber ?? '', ...group.modules.flatMap((module) => { const scores = student.scores[module.id] ?? emptyScores(); const fields = module.model === 'prova-trabalhos' ? [scores.prova, ...[0, 1, 2].map((i) => scores.trabalhos[i])] : module.model === 'projeto' ? [scores.projeto] : module.model === 'nota-unica' ? [scores.notaUnica] : module.model === 'office' ? [scores.word, scores.excel, scores.powerpoint] : [scores.teorica, scores.pratica]; return [...fields, moduleAverage(module.model, scores)] }), courseAverage(student, group.modules)])
     const csv = [headers, ...rows].map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(';')).join('\r\n')
     download(`${safeName(group.name)}-notas.csv`, csv, 'text/csv;charset=utf-8')
   }
   function restoreBackup(file?: File) {
     if (!file) return
     const reader = new FileReader()
-    reader.onload = async () => { try { const parsed: unknown = JSON.parse(String(reader.result)); if (!isAppData(parsed)) throw new Error('invalid'); const incoming = normalizeBackupIds(parsed); const current = dataRef.current; const merged = new Map(current.classes.map((group) => [group.id, group])); incoming.classes.forEach((group) => merged.set(group.id, group)); if (await update({ ...current, classes: [...merged.values()], passingGrade: Number.isFinite(incoming.passingGrade) && incoming.passingGrade >= 0 && incoming.passingGrade <= 10 ? incoming.passingGrade : current.passingGrade, demo: false })) { notify('Backup restaurado. Turmas com o mesmo identificador foram atualizadas.'); setError('') } } catch { setError('O arquivo não é um backup válido do Ponto.') } }
+    reader.onload = async () => {
+      try {
+        const parsed: unknown = JSON.parse(String(reader.result))
+        if (!isAppData(parsed)) throw new Error('invalid')
+        const incoming = normalizeBackupIds(parsed)
+        const current = dataRef.current
+        const courses = [...current.courses]
+        const teachers = [...current.teachers]
+        const courseIds = new Map(courses.map((item) => [item.name.toLocaleLowerCase('pt-BR'), item.id]))
+        const teacherIds = new Map(teachers.map((item) => [item.name.toLocaleLowerCase('pt-BR'), item.id]))
+        for (const item of incoming.courses) if (!courseIds.has(item.name.toLocaleLowerCase('pt-BR'))) { courses.push(item); courseIds.set(item.name.toLocaleLowerCase('pt-BR'), item.id) }
+        for (const item of incoming.teachers) if (!teacherIds.has(item.name.toLocaleLowerCase('pt-BR'))) { teachers.push(item); teacherIds.set(item.name.toLocaleLowerCase('pt-BR'), item.id) }
+        const restoredClasses = incoming.classes.map((group) => ({ ...group, courseId: courseIds.get(group.course.toLocaleLowerCase('pt-BR')), teacherId: group.teacherId ? teacherIds.get(incoming.teachers.find((item) => item.id === group.teacherId)?.name.toLocaleLowerCase('pt-BR') ?? '') : undefined }))
+        const merged = new Map(current.classes.map((group) => [group.id, group]))
+        restoredClasses.forEach((group) => merged.set(group.id, group))
+        if (await update({ ...current, courses, teachers, classes: [...merged.values()], passingGrade: Number.isFinite(incoming.passingGrade) && incoming.passingGrade >= 0 && incoming.passingGrade <= 10 ? incoming.passingGrade : current.passingGrade, demo: false })) { notify('Backup restaurado. Turmas com o mesmo identificador foram atualizadas.'); setError('') }
+      } catch { setError('O arquivo não é um backup válido do Ponto.') }
+    }
     reader.onerror = () => setError('Não foi possível ler o arquivo selecionado.'); reader.readAsText(file)
   }
   function startEdit(kind: 'class' | 'student' | 'module', id: string) { setEditingId(id); setModal(kind); setError('') }
 
   if (loadingData) return <div className="auth-screen"><div className="auth-loading">Carregando suas turmas…</div></div>
-  if (workspaceError) return <main className="auth-screen"><section className="auth-card"><p className="auth-eyebrow">NÃO FOI POSSÍVEL CONECTAR</p><h1>Seus dados não carregaram.</h1><p className="auth-copy">Verifique sua conexão e tente novamente. Nenhum dado foi alterado.</p><button className="button button-dark auth-submit" onClick={() => window.location.reload()}>Tentar novamente</button></section></main>
+  if (workspaceError) return <main className="auth-screen"><section className="auth-card"><p className="auth-eyebrow">NÃO FOI POSSÍVEL CARREGAR</p><h1>Seus dados não carregaram.</h1><p className="auth-copy">{workspaceError}</p><button className="button button-dark auth-submit" onClick={() => window.location.reload()}>Tentar novamente</button></section></main>
 
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><div className="brand-icon"><GraduationCap size={21} strokeWidth={2.6} /></div><div><strong>ponto<span>.</span></strong><small>PAINEL DO PROFESSOR</small></div></div><div className="side-label">ESPAÇO DE TRABALHO</div><button className={`nav-link ${!selected ? 'active' : ''}`} onClick={() => setSelectedId(null)}><LayoutDashboard size={18} /> Minhas turmas <span className="nav-count">{data.classes.length}</span></button>{selected && <div className="side-current"><div className="side-label">TURMA ABERTA</div><p>{selected.name}</p><span>{selected.course}</span></div>}<div className="sidebar-bottom"><button className="nav-link" onClick={() => { setModal('settings'); setEditingId(null) }}><Settings2 size={18} /> Preferências</button><p>Feito para dar espaço ao que importa: ensinar.</p></div></aside>
     <main className="main-area"><header className="topbar"><div className="breadcrumb">Painel <span>/</span> {selected ? selected.name : 'Minhas turmas'}</div><div className="topbar-right"><span className="sync-status">{saving ? 'Salvando…' : 'Salvo'}</span><div className="avatar">{(user.email?.[0] ?? 'P').toUpperCase()}</div><span className="user-email">{user.email}</span><button className="signout-button" onClick={() => void signOut()} aria-label="Sair"><LogOut size={16} /></button></div></header>
-    {selected ? <section className="content class-view"><button className="back-button" onClick={() => { setSelectedId(null); setQuery('') }}><ArrowLeft size={16} /> Todas as turmas</button><div className="class-heading"><div><div className="eyebrow">SUA TURMA</div><h1>{selected.name}</h1><p>{selected.course} <span className="dot-sep">·</span> {selected.students.length} {selected.students.length === 1 ? 'aluno' : 'alunos'}</p></div><div className="heading-actions"><button className="button button-outline" onClick={() => exportBackup(selected)}><Download size={16} /> JSON</button><button className="button button-outline" onClick={() => exportCsv(selected)}><Download size={16} /> CSV</button><button className="button button-dark" onClick={() => { setEditingId(null); setError(''); setModal('student') }}><Plus size={17} /> Novo aluno</button></div></div>
+    {selected ? <section className="content class-view"><button className="back-button" onClick={() => { setSelectedId(null); setQuery('') }}><ArrowLeft size={16} /> Todas as turmas</button><div className="class-heading"><div><div className="eyebrow">SUA TURMA</div><h1>{selected.name}</h1><p>{selected.course} <span className="dot-sep">·</span> {data.teachers.find((item) => item.id === selected.teacherId)?.name ?? 'Professor não definido'} <span className="dot-sep">·</span> {selected.weeklyLessons} {selected.weeklyLessons === 1 ? 'aula' : 'aulas'} por semana: {selected.weekdays.length ? selected.weekdays.map((day) => weekdayLabels[day]).join(' e ') : 'dias a definir'} {selected.startTime && selected.endTime ? `· ${selected.startTime}–${selected.endTime}` : ''} <span className="dot-sep">·</span> {selected.students.length} {selected.students.length === 1 ? 'aluno' : 'alunos'}</p></div><div className="heading-actions"><button className="button button-outline" onClick={() => exportBackup(selected)}><Download size={16} /> JSON</button><button className="button button-outline" onClick={() => exportCsv(selected)}><Download size={16} /> CSV</button><button className="button button-dark" onClick={() => { setEditingId(null); setError(''); setModal('student') }}><Plus size={17} /> Novo aluno</button></div></div>
       <div className="class-stats"><div className="stat-card"><span>ALUNOS</span><strong>{selected.students.length}</strong><Users size={20} /></div><div className="stat-card"><span>MÓDULOS</span><strong>{selected.modules.length}</strong><BookOpen size={20} /></div><div className="stat-card"><span>MÉDIA DA TURMA</span><strong>{averageText(classAverage(selected))}</strong><span className="stat-unit">/ 10</span></div><div className="stat-card yellow"><span>NOTA MÍNIMA</span><strong>{data.passingGrade.toLocaleString('pt-BR')}</strong><span className="stat-unit">para aprovação</span></div></div>
-      <div className="toolbar"><div className="tabs"><button className={tab === 'notas' ? 'tab active' : 'tab'} onClick={() => setTab('notas')}>Lançamento de notas</button><button className={tab === 'alunos' ? 'tab active' : 'tab'} onClick={() => setTab('alunos')}>Alunos <span>{selected.students.length}</span></button></div><div className="toolbar-actions"><label className="search-box"><Search size={16} /><input aria-label="Pesquisar aluno" placeholder="Buscar aluno..." value={query} onChange={(event) => setQuery(event.target.value)} /></label><button className="button button-light" onClick={() => setSort((current) => current === 'name' ? 'call' : 'name')}><ChevronDown size={16} /> {sort === 'name' ? 'A–Z' : 'Chamada'}</button></div></div>
-      {tab === 'notas' ? <div className="grade-content">{selected.modules.length === 0 ? <div className="empty-modules"><div className="empty-icon"><BookOpen /></div><h2>Comece criando seu primeiro módulo</h2><p>Organize as avaliações da turma e lance notas em poucos cliques.</p><button className="button button-dark" onClick={() => { setEditingId(null); setError(''); setModal('module') }}><Plus size={17} /> Criar primeiro módulo</button></div> : <>{selected.modules.map((module) => <ModuleTable key={module.id} module={module} students={filteredStudents} passingGrade={data.passingGrade} onSave={(student, scores) => saveScores(student, module, scores)} onToggle={() => mutateClass(selected.id, (group) => ({ ...group, modules: group.modules.map((item) => item.id === module.id ? { ...item, status: item.status === 'concluido' ? 'andamento' : 'concluido' } : item) }))} onEditModule={() => startEdit('module', module.id)} onDelete={() => removeModule(module)} onProfile={(student) => { setEditingId(student.id); setModal('student') }} />)}<button className="add-module" onClick={() => { setEditingId(null); setError(''); setModal('module') }}><Plus size={16} /> Adicionar módulo</button></>}</div> : <div className="student-list">{filteredStudents.length === 0 ? <div className="empty-state"><Users size={24} /><p>{query ? 'Nenhum aluno encontrado.' : 'Ainda não há alunos nesta turma.'}</p></div> : filteredStudents.map((student, index) => <StudentRow key={student.id} student={student} index={index} average={courseAverage(student, selected.modules)} onEdit={() => startEdit('student', student.id)} onDelete={() => removeStudent(student)} onProfile={() => { setEditingId(student.id); setModal('student') }} />)}</div>}
-      <footer className="class-footer"><span>As alterações são salvas automaticamente neste navegador.</span><button onClick={() => exportCsv(selected)}><Download size={14} /> Exportar planilha</button></footer>
+      <div className="toolbar"><div className="tabs"><button className={tab === 'notas' ? 'tab active' : 'tab'} onClick={() => setTab('notas')}>Lançamento de notas</button><button className={tab === 'alunos' ? 'tab active' : 'tab'} onClick={() => setTab('alunos')}>Alunos <span>{selected.students.length}</span></button><button className={tab === 'frequencia' ? 'tab active' : 'tab'} onClick={() => setTab('frequencia')}>Frequência <span>{selected.attendanceSessions.length}</span></button></div><div className="toolbar-actions"><label className="search-box"><Search size={16} /><input aria-label="Pesquisar aluno" placeholder="Buscar aluno..." value={query} onChange={(event) => setQuery(event.target.value)} /></label><button className="button button-light" onClick={() => setSort((current) => current === 'name' ? 'call' : 'name')}><ChevronDown size={16} /> {sort === 'name' ? 'A–Z' : 'Chamada'}</button></div></div>
+      {tab === 'notas' ? <div className="grade-content">{selected.modules.length === 0 ? <div className="empty-modules"><div className="empty-icon"><BookOpen /></div><h2>Comece criando seu primeiro módulo</h2><p>Organize as avaliações da turma e lance notas em poucos cliques.</p><button className="button button-dark" onClick={() => { setEditingId(null); setError(''); setModal('module') }}><Plus size={17} /> Criar primeiro módulo</button></div> : <>{selected.modules.map((module) => <ModuleTable key={module.id} module={module} students={filteredStudents} passingGrade={data.passingGrade} onSave={(student, scores) => saveScores(student, module, scores)} onToggle={() => mutateClass(selected.id, (group) => ({ ...group, modules: group.modules.map((item) => item.id === module.id ? { ...item, status: item.status === 'concluido' ? 'andamento' : 'concluido' } : item) }))} onEditModule={() => startEdit('module', module.id)} onDelete={() => removeModule(module)} onProfile={(student) => { setEditingId(student.id); setModal('student') }} />)}<button className="add-module" onClick={() => { setEditingId(null); setError(''); setModal('module') }}><Plus size={16} /> Adicionar módulo</button></>}</div> : tab === 'alunos' ? <div className="student-list">{filteredStudents.length === 0 ? <div className="empty-state"><Users size={24} /><p>{query ? 'Nenhum aluno encontrado.' : 'Ainda não há alunos nesta turma.'}</p></div> : filteredStudents.map((student, index) => <StudentRow key={student.id} student={student} index={index} average={courseAverage(student, selected.modules)} onEdit={() => { setEditingId(student.id); setModal('student-edit'); setError('') }} onDelete={() => removeStudent(student)} onProfile={() => { setEditingId(student.id); setModal('student') }} />)}</div> : <AttendanceRegister group={selected} students={filteredStudents} onSave={saveAttendance} onReschedule={moveLesson} />}
+      <footer className="class-footer"><span>As alterações são salvas automaticamente no Supabase.</span><button onClick={() => exportCsv(selected)}><Download size={14} /> Exportar planilha</button></footer>
     </section> : <Dashboard data={data} classAverage={classAverage} onOpen={(id) => { setSelectedId(id); setTab('notas') }} onAdd={() => { setEditingId(null); setError(''); setModal('class') }} onEdit={(id) => startEdit('class', id)} onDelete={removeClass} onRestore={restoreBackup} onExport={() => exportBackup()} />}
     </main>
-    {modal && <Modal title={modal === 'class' ? (editingId ? 'Editar turma' : 'Nova turma') : modal === 'student' ? (editingId ? (selected?.students.some((s) => s.id === editingId) ? 'Detalhes do aluno' : 'Novo aluno') : 'Novo aluno') : modal === 'module' ? (editingId ? 'Editar módulo' : 'Novo módulo') : 'Preferências'} onClose={() => { setModal(null); setEditingId(null); setError('') }}>
-      {modal === 'class' && <form onSubmit={saveClass} className="form-stack"><Field label="Nome da turma" name="name" placeholder="Ex.: Turma de terça" defaultValue={data.classes.find((g) => g.id === editingId)?.name} /><Field label="Curso" name="course" placeholder="Ex.: Design de interfaces" defaultValue={data.classes.find((g) => g.id === editingId)?.course} /><FormError error={error} /><FormActions onCancel={() => setModal(null)} save={editingId ? 'Salvar alterações' : 'Criar turma'} /></form>}
-      {modal === 'student' && selected && (() => { const student = selected.students.find((s) => s.id === editingId); return student ? <StudentProfile student={student} group={selected} passingGrade={data.passingGrade} onEdit={() => { setModal('student'); setEditingId(student.id) }} onSaveEdit={(event) => saveStudent(event)} onDelete={() => { removeStudent(student); setModal(null) }} /> : <form onSubmit={saveStudent} className="form-stack"><Field label="Nome completo" name="name" placeholder="Ex.: Maria Oliveira Santos" /><Field label="Número de chamada (opcional)" name="callNumber" placeholder="Ex.: 12" /><FormError error={error} /><FormActions onCancel={() => setModal(null)} save="Cadastrar aluno" /></form> })()}
+    {modal && <Modal title={modal === 'class' ? (editingId ? 'Editar turma' : 'Nova turma') : modal === 'student-edit' ? 'Editar dados do aluno' : modal === 'student' ? (editingId ? (selected?.students.some((s) => s.id === editingId) ? 'Detalhes do aluno' : 'Novo aluno') : 'Novo aluno') : modal === 'module' ? (editingId ? 'Editar módulo' : 'Novo módulo') : 'Preferências'} onClose={() => { setModal(null); setEditingId(null); setError('') }}>
+      {modal === 'class' && (() => { const current = data.classes.find((group) => group.id === editingId); return <form onSubmit={saveClass} className="form-stack"><Field label="Nome da turma" name="name" placeholder="Ex.: Turma de terça" defaultValue={current?.name} /><label className="field-label">Curso<select name="courseId" required defaultValue={current?.courseId ?? ''}><option value="" disabled>Selecione um curso</option>{data.courses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="field-label">Professor<select name="teacherId" required defaultValue={current?.teacherId ?? ''}><option value="" disabled>Selecione um professor</option>{data.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><ClassScheduleFields current={current} />{(!data.courses.length || !data.teachers.length) && <><p className="form-description">Cadastre cursos e professores antes de criar uma turma.</p><button type="button" className="button button-light" onClick={() => { setModal('settings'); setError('') }}>Gerenciar cursos e professores</button></>}<FormError error={error} /><FormActions onCancel={() => setModal(null)} save={editingId ? 'Salvar alterações' : 'Criar turma'} /></form> })()}
+      {modal === 'student-edit' && selected && (() => { const student = selected.students.find((item) => item.id === editingId); return student ? <form onSubmit={saveStudent} className="form-stack"><Field label="Nome completo" name="name" defaultValue={student.name} uppercase /><Field label="Número de chamada (opcional)" name="callNumber" defaultValue={student.callNumber} /><FormError error={error} /><FormActions onCancel={() => { setModal(null); setEditingId(null) }} save="Salvar alterações" /></form> : null })()}
+      {modal === 'student' && selected && (() => { const student = selected.students.find((s) => s.id === editingId); return student ? <StudentProfile student={student} group={selected} passingGrade={data.passingGrade} onEdit={() => { setModal('student'); setEditingId(student.id) }} onSaveEdit={(event) => saveStudent(event)} onDelete={() => { removeStudent(student); setModal(null) }} /> : <form onSubmit={saveStudent} className="form-stack"><Field label="Nome completo" name="name" placeholder="Ex.: Maria Oliveira Santos" uppercase /><Field label="Número de chamada (opcional)" name="callNumber" placeholder="Ex.: 12" /><FormError error={error} /><FormActions onCancel={() => setModal(null)} save="Cadastrar aluno" /></form> })()}
       {modal === 'module' && <form onSubmit={saveModule} className="form-stack"><Field label="Nome do módulo" name="name" placeholder="Ex.: Fundamentos" defaultValue={selected?.modules.find((m) => m.id === editingId)?.name} /><label className="field-label">Modelo de avaliação<select name="model" defaultValue={selected?.modules.find((m) => m.id === editingId)?.model ?? 'prova-trabalhos'}>{Object.entries(modelLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label><label className="field-label">Situação<select name="status" defaultValue={selected?.modules.find((m) => m.id === editingId)?.status ?? 'andamento'}><option value="andamento">Em andamento</option><option value="concluido">Concluído</option></select></label><FormError error={error} /><FormActions onCancel={() => setModal(null)} save={editingId ? 'Salvar alterações' : 'Criar módulo'} /></form>}
-      {modal === 'settings' && <form className="form-stack" onSubmit={async (event) => { event.preventDefault(); const grade = Number(new FormData(event.currentTarget).get('passingGrade')); if (!Number.isFinite(grade) || grade < 0 || grade > 10) { setError('A nota deve estar entre 0 e 10.'); return } if (await update({ ...dataRef.current, passingGrade: grade })) { setModal(null); notify('Preferências atualizadas.') } }}><p className="form-description">A nota mínima é usada para classificar os resultados individuais como aprovados.</p><label className="field-label">Nota mínima para aprovação<input name="passingGrade" type="number" min="0" max="10" step="0.1" defaultValue={data.passingGrade} /></label><div className="form-error">{error}</div><FormActions onCancel={() => setModal(null)} save="Salvar preferências" /></form>}
+      {modal === 'settings' && <div className="form-stack"><form className="form-stack" onSubmit={async (event) => { event.preventDefault(); const grade = Number(new FormData(event.currentTarget).get('passingGrade')); if (!Number.isFinite(grade) || grade < 0 || grade > 10) { setError('A nota deve estar entre 0 e 10.'); return } if (await update({ ...dataRef.current, passingGrade: grade })) { setError(''); notify('Preferências atualizadas.') } }}><p className="form-description">A nota mínima é usada para classificar os resultados individuais como aprovados.</p><label className="field-label">Nota mínima para aprovação<input name="passingGrade" type="number" min="0" max="10" step="0.1" defaultValue={data.passingGrade} /></label><button className="button button-dark" type="submit">Salvar preferências</button></form><div className="catalog-section"><h3>Cursos</h3><form className="catalog-add" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const input = form.elements.namedItem('catalogName') as HTMLInputElement; void addCatalog('courses', input.value); form.reset() }}><Field label="Adicionar curso" name="catalogName" placeholder="Ex.: Design de interfaces" /><button className="button button-light" type="submit"><Plus size={14} /> Adicionar</button></form><div className="catalog-list">{data.courses.map((item) => <div key={item.id}><span>{item.name}</span><button type="button" aria-label={`Excluir curso ${item.name}`} onClick={() => void removeCatalog('courses', item.id)}><Trash2 size={14} /></button></div>)}{!data.courses.length && <p className="form-description">Nenhum curso cadastrado.</p>}</div></div><div className="catalog-section"><h3>Professores</h3><form className="catalog-add" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const input = form.elements.namedItem('catalogName') as HTMLInputElement; void addCatalog('teachers', input.value); form.reset() }}><Field label="Adicionar professor" name="catalogName" placeholder="Nome do professor" /><button className="button button-light" type="submit"><Plus size={14} /> Adicionar</button></form><div className="catalog-list">{data.teachers.map((item) => <div key={item.id}><span>{item.name}</span><button type="button" aria-label={`Excluir professor ${item.name}`} onClick={() => void removeCatalog('teachers', item.id)}><Trash2 size={14} /></button></div>)}{!data.teachers.length && <p className="form-description">Nenhum professor cadastrado.</p>}</div></div><FormError error={error} /><button type="button" className="button button-outline" onClick={() => { setModal(null); setError('') }}>Fechar</button></div>}
     </Modal>}
+    {confirmation && <ConfirmDialog title={confirmation.title} description={confirmation.description} confirmLabel={confirmation.confirmLabel} onCancel={() => setConfirmation(null)} onConfirm={confirmation.onConfirm} />}
     {notice && <div className="toast success"><Check size={16} />{notice}</div>}{error && !modal && <div className="toast error"><X size={16} />{error}</div>}
   </div>
 }
 
+function workspaceFailureMessage(reason: unknown) {
+  const error = reason && typeof reason === 'object' ? reason as { code?: unknown; message?: unknown } : {}
+  const code = typeof error.code === 'string' ? error.code : ''
+  const message = typeof error.message === 'string' ? error.message.toLocaleLowerCase('pt-BR') : ''
+  if (message.includes('supabase não foi configurado')) return 'A conexão do Supabase não está configurada neste deploy. Confira as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.'
+  if (['42P01', '42703', 'PGRST204', 'PGRST205'].includes(code) || message.includes('schema cache') || message.includes('does not exist')) return 'O banco ainda não tem todas as atualizações necessárias. No SQL Editor do Supabase, aplique as migrations pendentes em ordem: 202612100001_initial_schema.sql (em projetos novos), 202612140001_attendance_and_class_catalogs.sql, 202612140003_class_schedule.sql, 202612140004_course_lesson_calendar.sql e 202612140005_it_professional_grading.sql. Depois, recarregue esta página.'
+  if (code === '42501' || code === 'PGRST301' || message.includes('permission denied')) return 'O Supabase recusou o acesso aos dados. Confira se as migrations e as políticas de acesso (RLS) foram aplicadas neste projeto.'
+  if (message.includes('failed to fetch') || message.includes('networkerror') || message.includes('load failed')) return 'Não foi possível alcançar o Supabase. Confira sua conexão com a internet e se o projeto Supabase está ativo.'
+  return 'Não foi possível alcançar ou consultar o Supabase. Confira a conexão e se as migrations pendentes foram aplicadas. Nenhum dado foi alterado.'
+}
+
+function normalizeStudentName(name: string) { return name.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleUpperCase('pt-BR') }
 function safeName(name: string) { return name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-') }
 function isAppData(value: unknown): value is AppData {
   if (!value || typeof value !== 'object' || !('classes' in value) || !Array.isArray(value.classes)) return false
@@ -156,31 +264,47 @@ function isAppData(value: unknown): value is AppData {
     const group = entry as ClassGroup
     const currentModuleIds = new Set<string>()
     if (!group.modules.every((module) => {
-      if (!module || typeof module.id !== 'string' || !module.id || moduleIds.has(module.id) || typeof module.name !== 'string' || !module.name.trim() || !Number.isInteger(module.order) || !['andamento', 'concluido'].includes(module.status) || !['prova-trabalhos', 'projeto', 'teorica-pratica'].includes(module.model)) return false
+      if (!module || typeof module.id !== 'string' || !module.id || moduleIds.has(module.id) || typeof module.name !== 'string' || !module.name.trim() || !Number.isInteger(module.order) || !['andamento', 'concluido'].includes(module.status) || !['prova-trabalhos', 'projeto', 'teorica-pratica', 'nota-unica', 'office'].includes(module.model)) return false
       moduleIds.add(module.id); currentModuleIds.add(module.id); return true
     })) return false
+    if (group.attendanceSessions !== undefined && (!Array.isArray(group.attendanceSessions) || !group.attendanceSessions.every((session) => session && typeof session.date === 'string' && isValidDateKey(session.date) && session.attendance && typeof session.attendance === 'object' && Object.values(session.attendance).every((status) => status === 'presente' || status === 'falta') && (session.lessonNumber === undefined || (Number.isInteger(session.lessonNumber) && session.lessonNumber > 0)) && (session.occurrence === undefined || (Number.isInteger(session.occurrence) && session.occurrence >= 0))))) return false
     return group.students.every((student) => {
       if (!student || typeof student.id !== 'string' || !student.id || studentIds.has(student.id) || typeof student.name !== 'string' || !student.name.trim() || !student.scores || typeof student.scores !== 'object') return false
       studentIds.add(student.id)
       return Object.entries(student.scores).every(([moduleId, scores]) => {
         if (!currentModuleIds.has(moduleId) || !scores || typeof scores !== 'object' || !Array.isArray(scores.trabalhos) || scores.trabalhos.length > 3) return false
-        const values = [scores.prova, scores.projeto, scores.teorica, scores.pratica, ...scores.trabalhos]
+        const values = [scores.prova, scores.projeto, scores.teorica, scores.pratica, scores.notaUnica, scores.word, scores.excel, scores.powerpoint, ...scores.trabalhos]
         return values.every((score) => score === undefined || (typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 10))
       })
     })
   })
 }
 function normalizeBackupIds(data: AppData): AppData {
-  return { ...data, classes: data.classes.map((group) => {
+  const courses = Array.isArray(data.courses) ? data.courses.filter((item) => item && typeof item.name === 'string').map((item) => ({ ...item, id: isUuid(item.id) ? item.id : uid(), name: item.name.trim() })) : []
+  const teachers = Array.isArray(data.teachers) ? data.teachers.filter((item) => item && typeof item.name === 'string').map((item) => ({ ...item, id: isUuid(item.id) ? item.id : uid(), name: item.name.trim() })) : []
+  const courseByName = new Map(courses.map((item) => [item.name.toLocaleLowerCase('pt-BR'), item]))
+  return { ...data, courses, teachers, schemaVersion: 5, classes: data.classes.map((group) => {
     const classId = isUuid(group.id) ? group.id : uid()
     const moduleIdMap = new Map(group.modules.map((module) => [module.id, isUuid(module.id) ? module.id : uid()]))
+    const studentIdMap = new Map(group.students.map((student) => [student.id, isUuid(student.id) ? student.id : uid()]))
+    const legacyCourse = courseByName.get(group.course.trim().toLocaleLowerCase('pt-BR')) ?? { id: uid(), name: group.course.trim() }
+    if (!courseByName.has(legacyCourse.name.toLocaleLowerCase('pt-BR'))) { courses.push(legacyCourse); courseByName.set(legacyCourse.name.toLocaleLowerCase('pt-BR'), legacyCourse) }
     return {
       ...group,
       id: classId,
+      course: legacyCourse.name,
+      courseId: legacyCourse.id,
+      teacherId: teachers.find((item) => item.id === group.teacherId)?.id,
+      weeklyLessons: group.weeklyLessons === 2 ? 2 : 1,
+      weekdays: Array.isArray(group.weekdays) ? group.weekdays.filter((day): day is Weekday => weekdays.includes(day)) : [],
+      startDate: typeof group.startDate === 'string' && isValidDateKey(group.startDate) ? group.startDate : undefined,
+      startTime: typeof group.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(group.startTime) ? group.startTime : undefined,
+      endTime: typeof group.endTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(group.endTime) ? group.endTime : undefined,
+      attendanceSessions: (group.attendanceSessions ?? []).map((session) => ({ ...session, id: isUuid(session.id) ? session.id : uid(), attendance: Object.fromEntries(Object.entries(session.attendance ?? {}).filter(([studentId, status]) => studentIdMap.has(studentId) && (status === 'presente' || status === 'falta')).map(([studentId, status]) => [studentIdMap.get(studentId)!, status as AttendanceStatus])) })),
       modules: group.modules.map((module) => ({ ...module, id: moduleIdMap.get(module.id)! })),
       students: group.students.map((student) => ({
         ...student,
-        id: isUuid(student.id) ? student.id : uid(),
+        id: studentIdMap.get(student.id)!,
         scores: Object.fromEntries(Object.entries(student.scores).map(([moduleId, scores]) => [moduleIdMap.get(moduleId)!, scores])),
       })),
     }
@@ -195,7 +319,7 @@ function Dashboard({ data, classAverage, onOpen, onAdd, onEdit, onDelete, onRest
 }
 
 function ModuleTable({ module, students, passingGrade, onSave, onToggle, onEditModule, onDelete, onProfile }: { module: Module; students: Student[]; passingGrade: number; onSave: (student: Student, scores: Scores) => Promise<boolean>; onToggle: () => void; onEditModule: () => void; onDelete: () => void; onProfile: (student: Student) => void }) {
-  const keys: { label: string; key: keyof Scores; index?: number }[] = module.model === 'prova-trabalhos' ? [{ label: 'Prova', key: 'prova' }, ...[0, 1, 2].map((index) => ({ label: `Trabalho ${index + 1}`, key: 'trabalhos' as keyof Scores, index }))] : module.model === 'projeto' ? [{ label: 'Projeto final', key: 'projeto' }] : [{ label: 'Teórica', key: 'teorica' }, { label: 'Prática', key: 'pratica' }]
+  const keys: { label: string; key: keyof Scores; index?: number }[] = module.model === 'prova-trabalhos' ? [{ label: 'Prova', key: 'prova' }, ...[0, 1, 2].map((index) => ({ label: `Trabalho ${index + 1}`, key: 'trabalhos' as keyof Scores, index }))] : module.model === 'projeto' ? [{ label: 'Projeto final', key: 'projeto' }] : module.model === 'nota-unica' ? [{ label: 'Nota', key: 'notaUnica' }] : module.model === 'office' ? [{ label: 'Word', key: 'word' }, { label: 'Excel', key: 'excel' }, { label: 'PowerPoint', key: 'powerpoint' }] : [{ label: 'Teórica', key: 'teorica' }, { label: 'Prática', key: 'pratica' }]
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [draftError, setDraftError] = useState('')
@@ -219,23 +343,54 @@ function ModuleTable({ module, students, passingGrade, onSave, onToggle, onEditM
       else if (item.key === 'projeto') nextScores.projeto = value
       else if (item.key === 'teorica') nextScores.teorica = value
       else if (item.key === 'pratica') nextScores.pratica = value
+      else if (item.key === 'notaUnica') nextScores.notaUnica = value
+      else if (item.key === 'word') nextScores.word = value
+      else if (item.key === 'excel') nextScores.excel = value
+      else if (item.key === 'powerpoint') nextScores.powerpoint = value
     }
     setSavingStudentId(student.id)
     if (await onSave(student, nextScores)) cancelEdit()
     setSavingStudentId(null)
   }
-  return <section className="module-block"><div className="module-head"><div className="module-title"><span className="module-index">{String(module.order).padStart(2, '0')}</span><div><h2>{module.name}</h2><p>{modelLabels[module.model]} <span>·</span> {students.length} alunos</p></div></div><div className="module-tools"><span className={`module-status ${module.status}`}>{module.status === 'concluido' ? 'Concluído' : 'Em andamento'}</span><button title="Alternar situação" onClick={onToggle}><Check size={15} /></button><button title="Editar módulo" onClick={onEditModule}><Settings2 size={15} /></button><button title="Excluir módulo" onClick={onDelete}><Trash2 size={15} /></button></div></div>{students.length === 0 ? <div className="empty-table">Nenhum aluno encontrado para esta pesquisa.</div> : <div className="table-scroll"><table className="grade-table"><thead><tr><th className="student-th">ALUNO</th>{keys.map((item) => <th key={`${item.key}-${item.index ?? ''}`}>{item.label.toUpperCase()}</th>)}<th>MÉDIA</th><th>SITUAÇÃO</th><th>AÇÕES</th></tr></thead><tbody>{students.map((student, index) => { const scores = student.scores[module.id] ?? emptyScores(); const average = moduleAverage(module.model, scores); const result = performance(average, passingGrade); const isEditing = editingStudentId === student.id; const getValue = (key: keyof Scores, i?: number) => key === 'trabalhos' ? scores.trabalhos[i ?? 0] : scores[key] as number | undefined; return <tr key={student.id}><td className="student-cell"><button onClick={() => onProfile(student)}><span className={`student-avatar avatar-${index % 4}`}>{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><span><strong>{student.name}</strong><small>ID: {student.id.slice(0, 8).toUpperCase()} · Chamada {student.callNumber || '—'}</small></span></button></td>{keys.map((item) => <td key={`${item.key}-${item.index ?? ''}`}>{isEditing ? <input className="score-input" type="number" min="0" max="10" step="0.01" inputMode="decimal" aria-label={`${item.label} de ${student.name}`} value={draft[draftKey(item)] ?? ''} onChange={(event) => { setDraft((current) => ({ ...current, [draftKey(item)]: event.target.value })); setDraftError('') }} /> : <span className="score-display">{getValue(item.key, item.index) ?? '—'}</span>}</td>)}<td className="average-cell">{averageText(average)}</td><td><span className={`result-badge ${result.toLowerCase().replace('ã', 'a')}`}>{result}</span></td><td className="grade-row-actions">{isEditing ? <><button type="button" aria-label={`Salvar notas de ${student.name}`} title="Salvar notas" disabled={savingStudentId === student.id} onClick={() => void submitScores(student)}><Check size={15} /></button><button type="button" aria-label={`Cancelar edição das notas de ${student.name}`} title="Cancelar" onClick={cancelEdit}><X size={15} /></button>{draftError && <span className="form-error">{draftError}</span>}</> : <button type="button" aria-label={`Editar notas de ${student.name}`} title="Editar notas" onClick={() => beginEdit(student)}><Pencil size={14} /></button>}</td></tr> })}</tbody></table></div>}<div className="module-foot"><span><span className="required-dot" /> Notas entre 0 e 10. Campos em branco não entram na média.</span><button onClick={() => { if (module.status !== 'concluido') onToggle() }}>{module.status === 'concluido' ? <><Check size={14} /> Módulo concluído</> : <>Marcar como concluído <ChevronDown size={14} /></>}</button></div></section>
+  return <section className="module-block"><div className="module-head"><div className="module-title"><span className="module-index">{String(module.order).padStart(2, '0')}</span><div><h2>{module.name}</h2><p>{modelLabels[module.model]} <span>·</span> {students.length} alunos</p></div></div><div className="module-tools"><span className={`module-status ${module.status}`}>{module.status === 'concluido' ? 'Concluído' : 'Em andamento'}</span><button title="Alternar situação" onClick={onToggle}><Check size={15} /></button><button title="Editar módulo" onClick={onEditModule}><Settings2 size={15} /></button><button title="Excluir módulo" onClick={onDelete}><Trash2 size={15} /></button></div></div>{students.length === 0 ? <div className="empty-table">Nenhum aluno encontrado para esta pesquisa.</div> : <div className="table-scroll"><table className="grade-table"><thead><tr><th className="student-th">ALUNO</th>{keys.map((item) => <th key={`${item.key}-${item.index ?? ''}`}>{item.label.toUpperCase()}</th>)}<th>MÉDIA</th><th>SITUAÇÃO</th><th>AÇÕES</th></tr></thead><tbody>{students.map((student, index) => { const scores = student.scores[module.id] ?? emptyScores(); const average = moduleAverage(module.model, scores); const result = performance(average, passingGrade); const isEditing = editingStudentId === student.id; const getValue = (key: keyof Scores, i?: number) => key === 'trabalhos' ? scores.trabalhos[i ?? 0] : scores[key] as number | undefined; return <tr key={student.id}><td className="student-cell"><button onClick={() => onProfile(student)}><span className={`student-avatar avatar-${index % 4}`}>{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><span><strong>{student.name}</strong><small>ID: {student.id.slice(0, 8).toUpperCase()} · Chamada {student.callNumber || '—'}</small></span></button></td>{keys.map((item) => <td key={`${item.key}-${item.index ?? ''}`}>{isEditing ? <input className="score-input" type="number" min="0" max="10" step="0.01" inputMode="decimal" aria-label={`${item.label} de ${student.name}`} value={draft[draftKey(item)] ?? ''} onChange={(event) => { setDraft((current) => ({ ...current, [draftKey(item)]: event.target.value })); setDraftError('') }} /> : <span className="score-display">{getValue(item.key, item.index) ?? '—'}</span>}</td>)}<td className="average-cell">{averageText(average)}</td><td><span className={`result-badge ${result.toLowerCase().replace('ã', 'a')}`}>{result}</span></td><td className="grade-row-actions">{isEditing ? <><button type="button" aria-label={`Salvar notas de ${student.name}`} title="Salvar notas" disabled={savingStudentId === student.id} onClick={() => void submitScores(student)}><Check size={15} /></button><button type="button" aria-label={`Cancelar edição das notas de ${student.name}`} title="Cancelar" onClick={cancelEdit}><X size={15} /></button>{draftError && <span className="form-error">{draftError}</span>}</> : <button type="button" aria-label={`Editar notas de ${student.name}`} title="Editar notas" onClick={() => beginEdit(student)}><Pencil size={14} /></button>}</td></tr> })}</tbody></table></div>}<div className="module-foot"><span><span className="required-dot" /> {module.model === 'office' ? 'Preencha Word, Excel e PowerPoint para calcular a média de Office.' : 'Notas entre 0 e 10. Campos em branco não entram na média.'}</span><button onClick={() => { if (module.status !== 'concluido') onToggle() }}>{module.status === 'concluido' ? <><Check size={14} /> Módulo concluído</> : <>Marcar como concluído <ChevronDown size={14} /></>}</button></div></section>
+}
+
+function AttendanceRegister({ group, students, onSave, onReschedule }: { group: ClassGroup; students: Student[]; onSave: (date: string, studentId: string, status: AttendanceStatus | '') => Promise<void>; onReschedule: (sessionId: string, date: string) => Promise<string | undefined> }) {
+  const localDate = new Date()
+  const today = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, '0')}-${String(localDate.getDate()).padStart(2, '0')}`
+  const sessions = [...group.attendanceSessions].sort((a, b) => a.date.localeCompare(b.date))
+  const nextLessonDate = sessions.find((session) => session.date >= today)?.date ?? sessions[0]?.date ?? today
+  const [date, setDate] = useState(nextLessonDate)
+  const [editingReschedule, setEditingReschedule] = useState(false)
+  const [newLessonDate, setNewLessonDate] = useState(nextLessonDate)
+  const activeSession = group.attendanceSessions.find((session) => session.date === date)
+  const plannedEndDate = sessions.at(-1)?.date
+  const upcomingLessons = sessions.filter((session) => session.date >= today).slice(0, 5)
+  useEffect(() => { setDate(nextLessonDate); setEditingReschedule(false) }, [group.id, nextLessonDate])
+  useEffect(() => { setNewLessonDate(activeSession?.date ?? date) }, [activeSession?.id, activeSession?.date, date])
+  return <section className="attendance-panel">
+    <div className="attendance-heading"><div><h2>Calendário e frequência</h2><p>{group.weeklyLessons} {group.weeklyLessons === 1 ? 'aula semanal' : 'aulas semanais'} · {sessions.length} de {group.weeklyLessons * 48} aulas planejadas{group.startDate ? ` · início ${new Date(`${group.startDate}T12:00:00`).toLocaleDateString('pt-BR')}` : ''}{plannedEndDate ? ` · término estimado ${new Date(`${plannedEndDate}T12:00:00`).toLocaleDateString('pt-BR')}` : ''}</p></div>{sessions.length ? <label className="field-label">Aula do calendário<select value={date} onChange={(event) => setDate(event.target.value)}>{sessions.map((session) => <option key={session.id} value={session.date}>Aula {session.lessonNumber ?? '—'} · {new Date(`${session.date}T12:00:00`).toLocaleDateString('pt-BR')}{session.holidayAdjusted ? ' · ajustada por feriado' : ''}</option>)}</select></label> : <label className="field-label">Data da aula<input type="date" value={date} max={today} onChange={(event) => setDate(event.target.value)} /></label>}</div>
+    <div className="attendance-history"><strong>Próximas aulas</strong>{upcomingLessons.length ? upcomingLessons.map((session) => <button key={session.id} className={session.date === date ? 'active' : ''} onClick={() => setDate(session.date)}>Aula {session.lessonNumber} · {new Date(`${session.date}T12:00:00`).toLocaleDateString('pt-BR')}</button>) : <span>Nenhuma aula futura planejada.</span>}</div>
+    {activeSession?.lessonNumber && activeSession.date >= today && !Object.keys(activeSession.attendance).length && <div className="reschedule-row">{editingReschedule ? <><label className="field-label">Nova data da aula<input type="date" min={today} value={newLessonDate} onChange={(event) => setNewLessonDate(event.target.value)} /></label><button className="button button-dark" disabled={newLessonDate === activeSession.date} onClick={() => { void onReschedule(activeSession.id, newLessonDate).then((movedDate) => { if (movedDate) { setDate(movedDate); setEditingReschedule(false) } }) }}>Reagendar e recalcular próximas</button><button className="button button-outline" onClick={() => setEditingReschedule(false)}>Cancelar</button></> : <button className="button button-light" onClick={() => setEditingReschedule(true)}>Alterar ou adiar esta aula</button>}</div>}
+    {students.length === 0 ? <div className="empty-state"><Users size={24} /><p>Cadastre alunos para começar a registrar frequência.</p></div> : <div className="table-scroll attendance-scroll"><table className="grade-table attendance-table"><thead><tr><th>ALUNO</th><th>FREQUÊNCIA EM {new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR')}</th><th>FALTAS</th><th>PRESENÇAS</th></tr></thead><tbody>{students.map((student, index) => {
+      const totalAbsences = group.attendanceSessions.filter((session) => session.attendance[student.id] === 'falta').length
+      const totalPresences = group.attendanceSessions.filter((session) => session.attendance[student.id] === 'presente').length
+      const status = activeSession?.attendance[student.id] ?? ''
+      return <tr key={student.id}><td className="student-cell"><span className={`student-avatar avatar-${index % 4}`}>{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><span><strong>{student.name}</strong><small>ID automático: {student.id.slice(0, 8).toUpperCase()} · Chamada {student.callNumber || '—'}</small></span></td><td><select aria-label={`Frequência de ${student.name}`} className="attendance-select" value={status} disabled={!activeSession || date > today} onChange={(event) => void onSave(date, student.id, event.target.value as AttendanceStatus | '')}><option value="">Não registrada</option><option value="presente">Presente</option><option value="falta">Falta</option></select></td><td>{totalAbsences}</td><td>{totalPresences}</td></tr>
+    })}</tbody></table></div>}
+    <p className="attendance-note">O calendário gera 48 aulas por dia semanal selecionado. Feriados nacionais são pulados e a aula correspondente passa para a semana seguinte; pontos facultativos não alteram o calendário. Ao reagendar uma aula, as próximas daquele dia acompanham a nova sequência.</p>
+  </section>
 }
 
 function StudentRow({ student, index, average, onEdit, onDelete, onProfile }: { student: Student; index: number; average: number | null; onEdit: () => void; onDelete: () => void; onProfile: () => void }) { return <div className="student-row"><button className="student-row-main" onClick={onProfile}><span className={`student-avatar avatar-${index % 4}`}>{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><span><strong>{student.name}</strong><small>ID: {student.id.slice(0, 8).toUpperCase()} · Chamada {student.callNumber || '—'}</small></span><span className="student-avg">Média geral <strong>{averageText(average)}</strong></span></button><div className="student-row-tools"><button onClick={onEdit}><Settings2 size={16} /> Editar</button><button onClick={onDelete}><Trash2 size={16} /> Excluir</button></div></div> }
 
 function StudentProfile({ student, group, passingGrade, onEdit, onDelete, onSaveEdit }: { student: Student; group: ClassGroup; passingGrade: number; onEdit: () => void; onDelete: () => void; onSaveEdit: (event: React.FormEvent<HTMLFormElement>) => void }) {
   const [editing, setEditing] = useState(false); const average = courseAverage(student, group.modules)
-  if (editing) return <form className="form-stack" onSubmit={(event) => { onSaveEdit(event); setEditing(false) }}><Field label="Nome completo" name="name" defaultValue={student.name} /><Field label="Número de chamada (opcional)" name="callNumber" defaultValue={student.callNumber} /><FormActions onCancel={() => setEditing(false)} save="Salvar alterações" /></form>
-  return <div className="profile"><div className="profile-summary"><span className="profile-avatar">{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><div><h3>{student.name}</h3><p>{group.name} · Chamada {student.callNumber || '—'}</p><p>ID automático: {student.id}</p></div><div className="profile-average"><span>MÉDIA GERAL</span><strong>{averageText(average)}</strong><small className={`result-badge ${performance(average, passingGrade).toLowerCase().replace('ã', 'a')}`}>{performance(average, passingGrade)}</small></div></div><div className="profile-modules"><h4>Histórico por módulo</h4>{group.modules.length === 0 ? <p className="form-description">Esta turma ainda não possui módulos.</p> : group.modules.map((module) => { const grade = moduleAverage(module.model, student.scores[module.id]); const scores = student.scores[module.id] ?? emptyScores(); const details = module.model === 'prova-trabalhos' ? [`Prova: ${averageText(scores.prova ?? null)}`, ...scores.trabalhos.map((value, i) => `Trab. ${i + 1}: ${averageText(value ?? null)}`)] : module.model === 'projeto' ? [`Projeto: ${averageText(scores.projeto ?? null)}`] : [`Teórica: ${averageText(scores.teorica ?? null)}`, `Prática: ${averageText(scores.pratica ?? null)}`]; return <div className="profile-module" key={module.id}><div><strong>{module.name}</strong><small>{modelLabels[module.model]} · {module.status === 'concluido' ? 'Concluído' : 'Pendente'}</small><p>{details.join('  /  ')}</p></div><div><strong>{averageText(grade)}</strong><small className={`result-badge ${performance(grade, passingGrade).toLowerCase().replace('ã', 'a')}`}>{performance(grade, passingGrade)}</small></div></div> })}</div><div className="profile-actions"><button className="button button-light" onClick={() => { setEditing(true); onEdit() }}><Settings2 size={15} /> Editar aluno</button><button className="button button-outline" onClick={onDelete}><Trash2 size={15} /> Excluir aluno</button></div></div>
+  if (editing) return <form className="form-stack" onSubmit={(event) => { onSaveEdit(event); setEditing(false) }}><Field label="Nome completo" name="name" defaultValue={student.name} uppercase /><Field label="Número de chamada (opcional)" name="callNumber" defaultValue={student.callNumber} /><FormActions onCancel={() => setEditing(false)} save="Salvar alterações" /></form>
+  return <div className="profile"><div className="profile-summary"><span className="profile-avatar">{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><div><h3>{student.name}</h3><p>{group.name} · Chamada {student.callNumber || '—'}</p><p>ID automático: {student.id}</p></div><div className="profile-average"><span>MÉDIA GERAL</span><strong>{averageText(average)}</strong><small className={`result-badge ${performance(average, passingGrade).toLowerCase().replace('ã', 'a')}`}>{performance(average, passingGrade)}</small></div></div><div className="profile-modules"><h4>Histórico por módulo</h4>{group.modules.length === 0 ? <p className="form-description">Esta turma ainda não possui módulos.</p> : group.modules.map((module) => { const grade = moduleAverage(module.model, student.scores[module.id]); const scores = student.scores[module.id] ?? emptyScores(); const details = module.model === 'prova-trabalhos' ? [`Prova: ${averageText(scores.prova ?? null)}`, ...scores.trabalhos.map((value, i) => `Trab. ${i + 1}: ${averageText(value ?? null)}`)] : module.model === 'projeto' ? [`Projeto: ${averageText(scores.projeto ?? null)}`] : module.model === 'nota-unica' ? [`Nota: ${averageText(scores.notaUnica ?? null)}`] : module.model === 'office' ? [`Word: ${averageText(scores.word ?? null)}`, `Excel: ${averageText(scores.excel ?? null)}`, `PowerPoint: ${averageText(scores.powerpoint ?? null)}`] : [`Teórica: ${averageText(scores.teorica ?? null)}`, `Prática: ${averageText(scores.pratica ?? null)}`]; return <div className="profile-module" key={module.id}><div><strong>{module.name}</strong><small>{modelLabels[module.model]} · {module.status === 'concluido' ? 'Concluído' : 'Pendente'}</small><p>{details.join('  /  ')}</p></div><div><strong>{averageText(grade)}</strong><small className={`result-badge ${performance(grade, passingGrade).toLowerCase().replace('ã', 'a')}`}>{performance(grade, passingGrade)}</small></div></div> })}</div><div className="profile-actions"><button className="button button-light" onClick={() => { setEditing(true); onEdit() }}><Settings2 size={15} /> Editar aluno</button><button className="button button-outline" onClick={onDelete}><Trash2 size={15} /> Excluir aluno</button></div></div>
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) { return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="modal-panel" role="dialog" aria-modal="true" aria-label={title}><div className="modal-head"><h2>{title}</h2><button aria-label="Fechar" onClick={onClose}><X size={19} /></button></div>{children}</section></div> }
-function Field({ label, name, placeholder, defaultValue }: { label: string; name: string; placeholder?: string; defaultValue?: string }) { return <label className="field-label">{label}<input name={name} placeholder={placeholder} defaultValue={defaultValue} autoFocus={!defaultValue} /></label> }
+function Field({ label, name, placeholder, defaultValue, uppercase = false }: { label: string; name: string; placeholder?: string; defaultValue?: string; uppercase?: boolean }) { return <label className="field-label">{label}<input name={name} placeholder={placeholder} defaultValue={uppercase ? defaultValue?.toLocaleUpperCase('pt-BR') : defaultValue} autoFocus={!defaultValue} onChange={uppercase ? (event) => { event.currentTarget.value = event.currentTarget.value.toLocaleUpperCase('pt-BR') } : undefined} /></label> }
 function FormError({ error }: { error: string }) { return <div className="form-error">{error}</div> }
 function FormActions({ onCancel, save }: { onCancel: () => void; save: string }) { return <div className="form-actions"><button className="button button-outline" type="button" onClick={onCancel}>Cancelar</button><button className="button button-dark" type="submit">{save}</button></div> }
