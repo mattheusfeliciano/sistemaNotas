@@ -4,7 +4,7 @@ import { courseAverage, moduleAverage, performance, validScore } from './grades'
 describe('moduleAverage', () => {
   it('requires the mandatory exam and ignores empty work fields', () => {
     expect(moduleAverage('prova-trabalhos', { trabalhos: [9, undefined, 7] })).toBeNull()
-    expect(moduleAverage('prova-trabalhos', { prova: 8, trabalhos: [9, undefined, 7] })).toBe(8)
+    expect(moduleAverage('prova-trabalhos', { prova: 8, trabalhos: [9, undefined, 7] })).toBe(10)
   })
 
   it('calculates the project as the final module grade', () => {

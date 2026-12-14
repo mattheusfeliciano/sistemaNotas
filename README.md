@@ -1,166 +1,135 @@
 # Ponto — Painel de notas
 
-Aplicação web para professores organizarem turmas, alunos, módulos e notas. O Ponto é uma SPA feita com React, TypeScript, Vite, Tailwind CSS e Supabase Auth/Postgres.
+Aplicação web para professores organizarem turmas, alunos, avaliações e frequência. A interface é feita com React, TypeScript e Vite; autenticação e dados ficam no Supabase.
 
-## Recursos
+> **Privacidade:** o sistema pode armazenar nomes, notas, chamadas e frequência de alunos. O código deste repositório é separado dos dados do Supabase, mas backups exportados pelo app contêm dados pessoais e devem ser tratados como documentos privados.
 
-- Cadastro, edição, pesquisa e exclusão de turmas e alunos.
-- Módulos com modelos de avaliação para prova e trabalhos, projeto final, teórica e prática, nota única e Office.
-- Curso Informática Profissional com seis matérias padronizadas; Word, Excel e PowerPoint compõem a média de Office, que conta uma vez na média simples das seis matérias.
-- Frequência por aula, com consulta de presenças e faltas por aluno.
-- Calendário automático de 48 aulas por dia semanal escolhido, com feriados nacionais pulados e término estendido para completar a carga.
-- Reagendamento de uma aula recalcula as próximas daquela sequência semanal.
-- Cursos e professores padronizados em cadastros do professor; cada turma informa curso, professor responsável, dias da semana e horários de início e término.
-- Cálculo de médias que ignora campos vazios e exige as avaliações obrigatórias.
-- Indicadores de aprovado, recuperação, reprovado e pendente.
-- Exportação de notas em CSV e backup/restauração em JSON.
-- Autenticação por e-mail e senha, com separação de dados por professor via Row Level Security (RLS).
+## Funcionalidades
 
-## Requisitos
+- Cadastro e gestão de turmas, alunos, cursos e professores.
+- Agendamento de uma ou duas aulas por semana, com dias e horários.
+- Calendário de 48 aulas por dia semanal, feriados nacionais e reagendamento de aulas futuras.
+- Lançamento de presença e consulta de faltas por aluno.
+- Modelos de avaliação para prova e trabalhos, projeto, teórica e prática, nota única e Office.
+- Curso Informática Profissional com seis matérias; Word, Excel e PowerPoint formam a média de Office, que conta uma vez na média final.
+- Médias, classificação de desempenho, exportação CSV e backup/restauração em JSON.
+- Autenticação de professores e isolamento dos dados com Row Level Security (RLS).
 
-- Node.js 22 ou superior.
-- npm.
+## Tecnologias
 
-## Executar localmente
+- React 19, TypeScript 6 e Vite.
+- Tailwind CSS e Lucide React.
+- Supabase Auth e Postgres com RLS.
+- Vitest para testes unitários.
+
+## Rodar localmente
+
+Requisitos: Node.js 22 ou superior e npm.
 
 ```bash
 npm ci
-```
-
-Configure primeiro as variáveis locais:
-
-```bash
 cp .env.example .env.local
 ```
 
-1. Crie um projeto no [Supabase](https://supabase.com/dashboard) e aguarde o banco ficar disponível.
-2. No painel do projeto, abra **Project Settings → API Keys**. Copie a Project URL e a chave publicável (`publishable`, ou `anon` em projetos que ainda mostram o formato legado).
-3. Cole esses valores em `.env.local`:
+Preencha `.env.local` com a URL do seu projeto Supabase e sua chave **publicável**:
 
-   ```env
-   VITE_SUPABASE_URL=https://seu-projeto.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
-   ```
-
-   Essas variáveis são incorporadas ao site durante o build. Nunca use uma chave `secret` ou `service_role` no navegador, no `.env.local` ou nas variáveis `VITE_*`.
-
-4. A configuração do banco é feita pelas migrations do Supabase CLI. Para automatizar a produção, siga a seção [Automatizar migrations no GitHub](#automatizar-migrations-no-github). Em um projeto novo sem automação configurada, execute as migrations em `supabase/migrations/` uma vez, por ordem de timestamp, começando pela inicial. Não execute a migration inicial em um banco que já tenha as tabelas.
-5. Em **Authentication → Sign In / Providers**, confirme que o provedor **Email** está habilitado.
-6. Em **Authentication → URL Configuration**, configure:
-   - **Site URL**: endereço principal publicado, por exemplo `https://seu-projeto.pages.dev`.
-   - **Redirect URLs**: `http://localhost:5173/**`, o endereço principal publicado e os endereços de preview que serão usados para confirmar e-mail. Para previews do Pages, é possível permitir o padrão `https://*.seu-projeto.pages.dev/**`; prefira endereços exatos sempre que possível.
-7. Com `.env.local` preenchido, inicie o Vite:
-
-   ```bash
-   npm run dev
-   ```
-
-   Se as variáveis forem alteradas com o servidor aberto, pare e inicie `npm run dev` novamente para carregá-las.
-
-8. Crie uma conta pela tela de login. Se a confirmação de e-mail estiver ativada, abra o link recebido antes de entrar. Depois de confirmar, cadastre cursos e professores em **Preferências**, crie uma turma com início, dias e horários, cadastre um aluno e registre uma aula na aba **Frequência**.
-
-O trigger cria automaticamente o perfil do usuário no cadastro. As tabelas têm RLS: cada professor só pode acessar os registros das próprias turmas. Não desative RLS para corrigir problemas de conexão.
-
-Referências oficiais: [Supabase Auth com React](https://supabase.com/docs/guides/auth/quickstarts/react), [URLs de redirecionamento do Auth](https://supabase.com/docs/guides/auth/redirect-urls) e [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
-
-O Vite informa no terminal o endereço local para abrir no navegador.
-
-## Verificar e gerar a versão de produção
-
-```bash
-npm test
-npm run build
-npm run preview
+```env
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
 ```
 
-O comando de build executa a verificação TypeScript e gera os arquivos estáticos em `dist/`. `npm run preview` serve essa versão localmente para conferência.
+Inicie a aplicação:
 
-## Deploy no Cloudflare Pages
+```bash
+npm run dev
+```
 
-O site é estático, mas precisa acessar o projeto Supabase. Configure no Pages as duas variáveis de ambiente abaixo em **Settings → Variables and Secrets** para **Production** e **Preview**. Como os nomes começam com `VITE_`, seus valores são incorporados ao JavaScript no build: depois de alterar qualquer valor, faça um novo deploy. A URL e a chave publicável são destinadas ao cliente; a proteção dos dados depende das políticas RLS da migration. Não adicione chaves secretas do Supabase ao frontend.
+O terminal informa o endereço local, geralmente `http://localhost:5173`.
 
-| Variável | Valor |
-| --- | --- |
-| `VITE_SUPABASE_URL` | URL do projeto Supabase |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave publicável do projeto |
+### Configurar o Supabase
 
-O deploy usa estes valores de build:
+1. Crie um projeto Supabase.
+2. Em um banco novo, aplique estas migrations na ordem. A inicial só deve ser executada se as tabelas do Ponto ainda não existirem:
+   - [`202612100001_initial_schema.sql`](supabase/migrations/202612100001_initial_schema.sql)
+   - [`202612140001_attendance_and_class_catalogs.sql`](supabase/migrations/202612140001_attendance_and_class_catalogs.sql)
+   - [`202612140003_class_schedule.sql`](supabase/migrations/202612140003_class_schedule.sql)
+   - [`202612140004_course_lesson_calendar.sql`](supabase/migrations/202612140004_course_lesson_calendar.sql)
+   - [`202612140005_it_professional_grading.sql`](supabase/migrations/202612140005_it_professional_grading.sql)
+3. Em um banco existente, não execute a migration inicial de novo. Confira o schema atual e aplique apenas as migrations ainda pendentes. Uma migration já executada não deve ser reaplicada.
+4. Ative o provedor **Email** em **Authentication → Sign In / Providers**.
+5. Configure **Authentication → URL Configuration** com o endereço local e os domínios publicados/preview usados no projeto.
+
+As migrations criam tabelas e políticas RLS para restringir os dados às turmas de cada professor. O README não substitui a conferência do histórico/schema de um banco existente.
+
+## Deploy
+
+O frontend pode ser publicado no Cloudflare Pages:
 
 | Configuração | Valor |
 | --- | --- |
-| Framework preset | Vite |
-| Root directory | `/` (raiz do repositório) |
-| Build command | `npm run build` |
-| Build output directory | `dist` |
+| Comando de build | `npm run build` |
+| Diretório de saída | `dist` |
 | Node.js | `22` |
 
-### Deploy conectado ao Git
-
-1. Envie este projeto para um repositório GitHub ou GitLab.
-2. No painel da Cloudflare, abra **Workers & Pages** e crie uma aplicação Pages conectada ao Git.
-3. Escolha o repositório e a branch de produção.
-4. Informe os valores da tabela acima e inicie o deploy.
-5. A Cloudflare fará um novo build quando houver atualizações na branch de produção.
-6. No Supabase, configure o endereço publicado em **Authentication → URL Configuration** conforme as instruções acima, para que os links de confirmação retornem ao site.
-
-### Deploy manual
-
-Gere os arquivos localmente:
-
-```bash
-npm ci
-npm run build
-```
-
-No painel da Cloudflare, crie uma aplicação Pages por **Direct Upload** e envie o conteúdo da pasta `dist/` (ou selecione a pasta, conforme a opção de upload). Também é possível publicar pelo Wrangler:
-
-```bash
-npx wrangler pages project create
-npx wrangler pages deploy dist --project-name=nome-do-projeto
-```
-
-O modo Direct Upload não pode ser convertido depois para deploy conectado ao Git; para builds automáticos a cada alteração, escolha a integração Git ao criar o projeto.
-
-Consulte a documentação oficial de [configuração de build do Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/) e [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) para os passos atuais do painel.
-
-## Dados, autenticação e backups
-
-Os dados ficam no Postgres do Supabase e são carregados após o login. Ao criar, editar ou excluir dados, o app sincroniza as alterações com o Supabase; entrar com a mesma conta em outro navegador carrega os dados dessa conta. O deploy do site e a migration do banco são etapas separadas: publicar uma nova versão frontend não aplica mudanças no schema do banco.
-
-As políticas RLS vinculam turmas ao usuário autenticado e protegem alunos, módulos e notas por meio da turma. A sessão é gerenciada pelo Supabase Auth. Para conferir o isolamento, crie duas contas de teste: cadastre uma turma na primeira, entre com a segunda e confirme que a turma não aparece. Não use dados reais de alunos para esse teste.
-
-O calendário automático considera feriados nacionais fixos e a Paixão de Cristo (Sexta-feira Santa), calculada pela data da Páscoa. Pontos facultativos e feriados estaduais ou municipais não são removidos automaticamente. A referência anual é o [calendário de feriados nacionais do MGI](https://www.gov.br/gestao/pt-br/assuntos/noticias/2025/dezembro/confira-o-calendario-oficial-de-feriados-nacionais-e-pontos-facultativos-em-2026/); as datas nacionais fixas também constam na [Lei nº 662/1949](https://www.planalto.gov.br/ccivil_03/leis/l0662.htm) e na [Lei nº 14.759/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14759.htm).
-
-Use **Backup JSON** para baixar uma cópia dos dados e **Restaurar** para importá-la. O backup continua útil para cópia e migração manual dos dados.
+Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de Production e Preview do Pages. Essas variáveis são incorporadas ao frontend no build; faça um novo deploy quando alterá-las.
 
 ### Automatizar migrations no GitHub
 
-O workflow [supabase-migrations.yml](.github/workflows/supabase-migrations.yml) aplica somente migrations pendentes quando uma migration é enviada à branch `main`. Ele também pode ser iniciado manualmente em **GitHub → Actions → Supabase migrations → Run workflow**. O Supabase registra as migrations já executadas, então cada uma é aplicada uma única vez.
+O workflow [supabase-migrations.yml](.github/workflows/supabase-migrations.yml) confere o histórico e, após a configuração inicial, aplica migrations pendentes quando arquivos em `supabase/migrations/` chegam à branch `main`. Ele também pode ser executado pela aba **GitHub → Actions → Supabase migrations → Run workflow**.
 
-Configure uma vez, em **GitHub → Settings → Secrets and variables → Actions**:
+Configure em **GitHub → Settings → Secrets and variables → Actions**:
 
-- Secret `SUPABASE_ACCESS_TOKEN`: token de acesso do Supabase com acesso somente ao projeto usado pelo workflow.
+- Secret `SUPABASE_ACCESS_TOKEN`: token do Supabase com acesso ao projeto.
 - Secret `SUPABASE_DB_PASSWORD`: senha do banco desse projeto.
 - Variable `SUPABASE_PROJECT_ID`: referência do projeto Supabase.
 
-Como este repositório orientava executar SQL pelo Dashboard, o histórico do CLI pode não refletir o schema existente. Antes de liberar a automação, rode o workflow manualmente para conferir `supabase migration list --remote` e a prévia. Para cada migration cujo schema já exista completamente no banco, marque somente essa versão como aplicada no histórico com `supabase migration repair <timestamp> --status applied --remote`. Não marque como aplicada uma migration que ainda esteja pendente no schema: o comando altera apenas o histórico e não executa o SQL. Depois da conferência, crie a variable `SUPABASE_MIGRATION_HISTORY_READY` com valor `true`. A partir daí, os próximos pushes de migrations em `main` serão aplicados pelo workflow; migrations já registradas não serão repetidas.
+Se migrations foram executadas manualmente pelo SQL Editor, o histórico do CLI pode estar dessincronizado. Na primeira execução, o workflow mostra o histórico e uma prévia, sem aplicar SQL enquanto `SUPABASE_MIGRATION_HISTORY_READY` não for `true`. Marque como aplicada no histórico somente uma migration cujo SQL já esteja totalmente presente no banco, usando `supabase migration repair <timestamp> --status applied --remote`. Esse comando altera o registro do histórico, não executa o SQL. Depois de reconciliar o histórico, configure a variable `SUPABASE_MIGRATION_HISTORY_READY` com valor `true` e execute o workflow para aplicar o que realmente estiver pendente.
 
-Se o projeto ainda não tiver o schema inicial, não marque a migration inicial como aplicada; o workflow poderá aplicá-la junto com as demais. Nunca coloque tokens ou senha do banco no frontend, no código ou em variáveis `VITE_*`.
+Não marque migrations pendentes como aplicadas. Não coloque o token, a senha do banco ou qualquer chave secreta em arquivos do frontend ou variáveis `VITE_*`.
 
-Não edite uma migration já aplicada. Para cada mudança de schema, crie um novo arquivo SQL em `supabase/migrations/` com timestamp e envie-o para `main`.
+## Estrutura do projeto
 
-### Diagnóstico rápido
-
-- **A tela pede para conectar o Supabase**: confira se `.env.local` está na raiz e se os dois nomes de variável estão escritos corretamente; reinicie o Vite.
-- **Não carrega turmas ou mostra erro ao salvar**: confira a URL e a chave publicável do mesmo projeto Supabase, o status do projeto e se a migration foi executada sem erros.
-- **Login funciona, mas não chega o e-mail de confirmação**: confira spam, o estado de confirmação em **Authentication → Sign In / Providers** e se a URL usada está em **Authentication → URL Configuration**.
-- **Deploy publicado não conecta**: confira as variáveis separadamente para Production e Preview e rode um novo deploy depois de salvá-las.
-- **A migration acusa que a tabela já existe**: não remova tabelas nem desative RLS. Isso indica que ela já foi aplicada ou que o banco contém objetos anteriores; confira o schema antes de decidir a próxima migração.
-
-## Testes
-
-```bash
-npm test
+```text
+src/
+├── components/       # Componentes compartilhados
+├── features/         # Autenticação e funcionalidades de turmas
+├── services/         # Integração com Supabase
+├── types/            # Tipos usados pela aplicação
+└── utils/            # Cálculos de notas e calendário
+supabase/
+└── migrations/       # Histórico versionado do schema do banco
 ```
 
-Os testes cobrem os três modelos de média, notas obrigatórias pendentes, média do curso, classificação de desempenho e validação de notas.
+## Comandos
+
+```bash
+npm run dev       # Desenvolvimento local
+npm run build     # Verificação TypeScript e build de produção
+npm test          # Testes unitários
+npm run preview   # Visualizar localmente o build de produção
+```
+
+## Segurança e dados
+
+- `.env.local` é ignorado pelo Git. O arquivo `.env.example` contém apenas valores de exemplo.
+- A chave publicável do Supabase pode ser usada no navegador; a proteção dos dados depende das políticas RLS. Nunca exponha chaves `secret` ou `service_role` no frontend.
+- O workflow de migrations usa GitHub Secrets para credenciais administrativas e não concede permissão de escrita ao `GITHUB_TOKEN`.
+- O arquivo [`public/_headers`](public/_headers) configura CSP e cabeçalhos de segurança para Cloudflare Pages. A CSP permite conexões a projetos `*.supabase.co` e o carregamento das fontes Google usadas pela interface; ajuste `connect-src` se utilizar outro domínio Supabase.
+- A interface carrega fontes do Google Fonts, então o navegador faz requisições a esse serviço. Para remover essa dependência externa, hospede as fontes junto com os arquivos estáticos.
+- Os backups JSON incluem dados de alunos. Armazene-os em local privado e exclua cópias que não sejam mais necessárias.
+- Use dados fictícios em screenshots, issues, vídeos e demonstrações públicas.
+- As políticas RLS devem ser mantidas habilitadas; não as remova para contornar falhas de conexão.
+
+O calendário considera feriados nacionais fixos e a Paixão de Cristo. Pontos facultativos e feriados estaduais ou municipais não são aplicados automaticamente.
+
+## Melhorias que podem entrar no roadmap
+
+1. Relatórios de frequência e alertas de excesso de faltas.
+2. Boletim imprimível/PDF e relatórios por turma.
+3. Histórico de alterações de notas e frequência.
+4. Calendários locais configuráveis por escola ou município.
+5. Importação de alunos por CSV e fluxo de transferência entre turmas.
+
+## Licença
+
+Este repositório ainda não declara uma licença. Antes de convidar terceiros a reutilizar ou distribuir o código, escolha uma licença e adicione o arquivo correspondente, por exemplo `LICENSE`.
