@@ -12,6 +12,7 @@ export function moduleAverage(model: Model, scores?: Scores): number | null {
   } else if (model === 'prova-trabalhos') {
     if (scores.prova === undefined) return null
     values = [scores.prova, ...scores.trabalhos.filter((v): v is number => v !== undefined)]
+    return Math.min(10, Math.round(values.reduce((sum, value) => sum + value, 0) * 100) / 100)
   } else if (model === 'projeto') {
     if (scores.projeto === undefined) return null
     values = [scores.projeto]
