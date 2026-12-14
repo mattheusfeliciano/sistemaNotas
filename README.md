@@ -44,16 +44,12 @@ cp .env.example .env.local
 
    Essas variáveis são incorporadas ao site durante o build. Nunca use uma chave `secret` ou `service_role` no navegador, no `.env.local` ou nas variáveis `VITE_*`.
 
-4. No Supabase, abra **SQL Editor → New query**, cole o conteúdo de [`supabase/migrations/202612100001_initial_schema.sql`](supabase/migrations/202612100001_initial_schema.sql) e execute uma vez no projeto novo. Ela cria perfis, turmas, alunos, módulos, notas, relações, índices, trigger de perfil e políticas RLS. Não execute essa migration novamente em um banco onde as tabelas já existem.
-5. Aplique [`supabase/migrations/202612140001_attendance_and_class_catalogs.sql`](supabase/migrations/202612140001_attendance_and_class_catalogs.sql) para criar os cadastros de cursos e professores e as tabelas de frequência.
-6. Aplique [`supabase/migrations/202612140003_class_schedule.sql`](supabase/migrations/202612140003_class_schedule.sql) para habilitar dias e horários nas turmas. Em projetos novos, execute as migrations por ordem de timestamp; em bancos existentes, aplique somente as migrations ainda não executadas.
-7. Aplique [`supabase/migrations/202612140004_course_lesson_calendar.sql`](supabase/migrations/202612140004_course_lesson_calendar.sql) para armazenar o calendário calculado e suas alterações.
-8. Aplique [`supabase/migrations/202612140005_it_professional_grading.sql`](supabase/migrations/202612140005_it_professional_grading.sql) para habilitar os modelos de nota única e Office.
-9. Em **Authentication → Sign In / Providers**, confirme que o provedor **Email** está habilitado.
-10. Em **Authentication → URL Configuration**, configure:
+4. A configuração do banco é feita pelas migrations do Supabase CLI. Para automatizar a produção, siga a seção [Automatizar migrations no GitHub](#automatizar-migrations-no-github). Em um projeto novo sem automação configurada, execute as migrations em `supabase/migrations/` uma vez, por ordem de timestamp, começando pela inicial. Não execute a migration inicial em um banco que já tenha as tabelas.
+5. Em **Authentication → Sign In / Providers**, confirme que o provedor **Email** está habilitado.
+6. Em **Authentication → URL Configuration**, configure:
    - **Site URL**: endereço principal publicado, por exemplo `https://seu-projeto.pages.dev`.
    - **Redirect URLs**: `http://localhost:5173/**`, o endereço principal publicado e os endereços de preview que serão usados para confirmar e-mail. Para previews do Pages, é possível permitir o padrão `https://*.seu-projeto.pages.dev/**`; prefira endereços exatos sempre que possível.
-11. Com `.env.local` preenchido, inicie o Vite:
+7. Com `.env.local` preenchido, inicie o Vite:
 
    ```bash
    npm run dev
@@ -61,7 +57,7 @@ cp .env.example .env.local
 
    Se as variáveis forem alteradas com o servidor aberto, pare e inicie `npm run dev` novamente para carregá-las.
 
-12. Crie uma conta pela tela de login. Se a confirmação de e-mail estiver ativada, abra o link recebido antes de entrar. Depois de confirmar, cadastre cursos e professores em **Preferências**, crie uma turma com início, dias e horários, cadastre um aluno e registre uma aula na aba **Frequência**.
+8. Crie uma conta pela tela de login. Se a confirmação de e-mail estiver ativada, abra o link recebido antes de entrar. Depois de confirmar, cadastre cursos e professores em **Preferências**, crie uma turma com início, dias e horários, cadastre um aluno e registre uma aula na aba **Frequência**.
 
 O trigger cria automaticamente o perfil do usuário no cadastro. As tabelas têm RLS: cada professor só pode acessar os registros das próprias turmas. Não desative RLS para corrigir problemas de conexão.
 
@@ -137,9 +133,21 @@ O calendário automático considera feriados nacionais fixos e a Paixão de Cris
 
 Use **Backup JSON** para baixar uma cópia dos dados e **Restaurar** para importá-la. O backup continua útil para cópia e migração manual dos dados.
 
-### Sincronizar mudanças futuras do banco
+### Automatizar migrations no GitHub
 
-Não edite uma migration que já foi aplicada em produção. Para cada mudança futura no banco, crie um novo arquivo SQL com timestamp em `supabase/migrations/`, aplique-o primeiro em um projeto de desenvolvimento pelo SQL Editor, valide o fluxo afetado e depois execute a nova migration no projeto de produção. Mantenha os arquivos versionados junto com o código para que o histórico do schema fique documentado. A migration inicial deste repositório é aplicada pelo SQL Editor; o Supabase CLI não é necessário para o fluxo documentado aqui.
+O workflow [supabase-migrations.yml](.github/workflows/supabase-migrations.yml) aplica somente migrations pendentes quando uma migration é enviada à branch `main`. Ele também pode ser iniciado manualmente em **GitHub → Actions → Supabase migrations → Run workflow**. O Supabase registra as migrations já executadas, então cada uma é aplicada uma única vez.
+
+Configure uma vez, em **GitHub → Settings → Secrets and variables → Actions**:
+
+- Secret `SUPABASE_ACCESS_TOKEN`: token de acesso do Supabase com acesso somente ao projeto usado pelo workflow.
+- Secret `SUPABASE_DB_PASSWORD`: senha do banco desse projeto.
+- Variable `SUPABASE_PROJECT_ID`: referência do projeto Supabase.
+
+Como este repositório orientava executar SQL pelo Dashboard, o histórico do CLI pode não refletir o schema existente. Antes de liberar a automação, rode o workflow manualmente para conferir `supabase migration list --remote` e a prévia. Para cada migration cujo schema já exista completamente no banco, marque somente essa versão como aplicada no histórico com `supabase migration repair <timestamp> --status applied --remote`. Não marque como aplicada uma migration que ainda esteja pendente no schema: o comando altera apenas o histórico e não executa o SQL. Depois da conferência, crie a variable `SUPABASE_MIGRATION_HISTORY_READY` com valor `true`. A partir daí, os próximos pushes de migrations em `main` serão aplicados pelo workflow; migrations já registradas não serão repetidas.
+
+Se o projeto ainda não tiver o schema inicial, não marque a migration inicial como aplicada; o workflow poderá aplicá-la junto com as demais. Nunca coloque tokens ou senha do banco no frontend, no código ou em variáveis `VITE_*`.
+
+Não edite uma migration já aplicada. Para cada mudança de schema, crie um novo arquivo SQL em `supabase/migrations/` com timestamp e envie-o para `main`.
 
 ### Diagnóstico rápido
 
