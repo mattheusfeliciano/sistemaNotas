@@ -1,0 +1,147 @@
+# Ponto — Painel de notas
+
+Aplicação web para professores organizarem turmas, alunos, módulos e notas. O Ponto é uma SPA feita com React, TypeScript, Vite, Tailwind CSS e Supabase Auth/Postgres.
+
+## Recursos
+
+- Cadastro, edição, pesquisa e exclusão de turmas e alunos.
+- Módulos com três modelos: prova e trabalhos, projeto final ou teórica e prática.
+- Cálculo de médias que ignora campos vazios e exige as avaliações obrigatórias.
+- Indicadores de aprovado, recuperação, reprovado e pendente.
+- Exportação de notas em CSV e backup/restauração em JSON.
+- Autenticação por e-mail e senha, com separação de dados por professor via Row Level Security (RLS).
+
+## Requisitos
+
+- Node.js 22 ou superior.
+- npm.
+
+## Executar localmente
+
+```bash
+npm ci
+```
+
+Configure primeiro as variáveis locais:
+
+```bash
+cp .env.example .env.local
+```
+
+1. Crie um projeto no [Supabase](https://supabase.com/dashboard) e aguarde o banco ficar disponível.
+2. No painel do projeto, abra **Project Settings → API Keys**. Copie a Project URL e a chave publicável (`publishable`, ou `anon` em projetos que ainda mostram o formato legado).
+3. Cole esses valores em `.env.local`:
+
+   ```env
+   VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel
+   ```
+
+   Essas variáveis são incorporadas ao site durante o build. Nunca use uma chave `secret` ou `service_role` no navegador, no `.env.local` ou nas variáveis `VITE_*`.
+
+4. No Supabase, abra **SQL Editor → New query**, cole o conteúdo de [`supabase/migrations/202612100001_initial_schema.sql`](supabase/migrations/202612100001_initial_schema.sql) e execute uma vez no projeto novo. Ela cria perfis, turmas, alunos, módulos, notas, relações, índices, trigger de perfil e políticas RLS. Não execute essa migration novamente em um banco onde as tabelas já existem.
+5. Em **Authentication → Sign In / Providers**, confirme que o provedor **Email** está habilitado.
+6. Em **Authentication → URL Configuration**, configure:
+   - **Site URL**: endereço principal publicado, por exemplo `https://seu-projeto.pages.dev`.
+   - **Redirect URLs**: `http://localhost:5173/**`, o endereço principal publicado e os endereços de preview que serão usados para confirmar e-mail. Para previews do Pages, é possível permitir o padrão `https://*.seu-projeto.pages.dev/**`; prefira endereços exatos sempre que possível.
+7. Com `.env.local` preenchido, inicie o Vite:
+
+   ```bash
+   npm run dev
+   ```
+
+   Se as variáveis forem alteradas com o servidor aberto, pare e inicie `npm run dev` novamente para carregá-las.
+
+8. Crie uma conta pela tela de login. Se a confirmação de e-mail estiver ativada, abra o link recebido antes de entrar. Depois de confirmar, valide que consegue criar uma turma, cadastrar um aluno e salvar notas.
+
+O trigger cria automaticamente o perfil do usuário no cadastro. As tabelas têm RLS: cada professor só pode acessar os registros das próprias turmas. Não desative RLS para corrigir problemas de conexão.
+
+Referências oficiais: [Supabase Auth com React](https://supabase.com/docs/guides/auth/quickstarts/react), [URLs de redirecionamento do Auth](https://supabase.com/docs/guides/auth/redirect-urls) e [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+O Vite informa no terminal o endereço local para abrir no navegador.
+
+## Verificar e gerar a versão de produção
+
+```bash
+npm test
+npm run build
+npm run preview
+```
+
+O comando de build executa a verificação TypeScript e gera os arquivos estáticos em `dist/`. `npm run preview` serve essa versão localmente para conferência.
+
+## Deploy no Cloudflare Pages
+
+O site é estático, mas precisa acessar o projeto Supabase. Configure no Pages as duas variáveis de ambiente abaixo em **Settings → Variables and Secrets** para **Production** e **Preview**. Como os nomes começam com `VITE_`, seus valores são incorporados ao JavaScript no build: depois de alterar qualquer valor, faça um novo deploy. A URL e a chave publicável são destinadas ao cliente; a proteção dos dados depende das políticas RLS da migration. Não adicione chaves secretas do Supabase ao frontend.
+
+| Variável | Valor |
+| --- | --- |
+| `VITE_SUPABASE_URL` | URL do projeto Supabase |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave publicável do projeto |
+
+O deploy usa estes valores de build:
+
+| Configuração | Valor |
+| --- | --- |
+| Framework preset | Vite |
+| Root directory | `/` (raiz do repositório) |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Node.js | `22` |
+
+### Deploy conectado ao Git
+
+1. Envie este projeto para um repositório GitHub ou GitLab.
+2. No painel da Cloudflare, abra **Workers & Pages** e crie uma aplicação Pages conectada ao Git.
+3. Escolha o repositório e a branch de produção.
+4. Informe os valores da tabela acima e inicie o deploy.
+5. A Cloudflare fará um novo build quando houver atualizações na branch de produção.
+6. No Supabase, configure o endereço publicado em **Authentication → URL Configuration** conforme as instruções acima, para que os links de confirmação retornem ao site.
+
+### Deploy manual
+
+Gere os arquivos localmente:
+
+```bash
+npm ci
+npm run build
+```
+
+No painel da Cloudflare, crie uma aplicação Pages por **Direct Upload** e envie o conteúdo da pasta `dist/` (ou selecione a pasta, conforme a opção de upload). Também é possível publicar pelo Wrangler:
+
+```bash
+npx wrangler pages project create
+npx wrangler pages deploy dist --project-name=nome-do-projeto
+```
+
+O modo Direct Upload não pode ser convertido depois para deploy conectado ao Git; para builds automáticos a cada alteração, escolha a integração Git ao criar o projeto.
+
+Consulte a documentação oficial de [configuração de build do Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/) e [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/) para os passos atuais do painel.
+
+## Dados, autenticação e backups
+
+Os dados ficam no Postgres do Supabase e são carregados após o login. Ao criar, editar ou excluir dados, o app sincroniza as alterações com o Supabase; entrar com a mesma conta em outro navegador carrega os dados dessa conta. O deploy do site e a migration do banco são etapas separadas: publicar uma nova versão frontend não aplica mudanças no schema do banco.
+
+As políticas RLS vinculam turmas ao usuário autenticado e protegem alunos, módulos e notas por meio da turma. A sessão é gerenciada pelo Supabase Auth. Para conferir o isolamento, crie duas contas de teste: cadastre uma turma na primeira, entre com a segunda e confirme que a turma não aparece. Não use dados reais de alunos para esse teste.
+
+Use **Backup JSON** para baixar uma cópia dos dados e **Restaurar** para importá-la. O backup continua útil para cópia e migração manual dos dados.
+
+### Sincronizar mudanças futuras do banco
+
+Não edite uma migration que já foi aplicada em produção. Para cada mudança futura no banco, crie um novo arquivo SQL com timestamp em `supabase/migrations/`, aplique-o primeiro em um projeto de desenvolvimento pelo SQL Editor, valide o fluxo afetado e depois execute a nova migration no projeto de produção. Mantenha os arquivos versionados junto com o código para que o histórico do schema fique documentado. A migration inicial deste repositório é aplicada pelo SQL Editor; o Supabase CLI não é necessário para o fluxo documentado aqui.
+
+### Diagnóstico rápido
+
+- **A tela pede para conectar o Supabase**: confira se `.env.local` está na raiz e se os dois nomes de variável estão escritos corretamente; reinicie o Vite.
+- **Não carrega turmas ou mostra erro ao salvar**: confira a URL e a chave publicável do mesmo projeto Supabase, o status do projeto e se a migration foi executada sem erros.
+- **Login funciona, mas não chega o e-mail de confirmação**: confira spam, o estado de confirmação em **Authentication → Sign In / Providers** e se a URL usada está em **Authentication → URL Configuration**.
+- **Deploy publicado não conecta**: confira as variáveis separadamente para Production e Preview e rode um novo deploy depois de salvá-las.
+- **A migration acusa que a tabela já existe**: não remova tabelas nem desative RLS. Isso indica que ela já foi aplicada ou que o banco contém objetos anteriores; confira o schema antes de decidir a próxima migração.
+
+## Testes
+
+```bash
+npm test
+```
+
+Os testes cobrem os três modelos de média, notas obrigatórias pendentes, média do curso, classificação de desempenho e validação de notas.
