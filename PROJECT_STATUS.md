@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit:** `0f07962` — `docs: registra commit de melhorias do Ponto`
+**Último commit:** `d35a9e8` — `feat: melhora portal e reagendamento de aulas`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140013_student_portal_access.sql` (migrations 011–013 recém-confirmadas)
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -61,9 +61,9 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 ## Etapa atual
 
-Em 15/12/2026: o portal do aluno foi reorganizado para separar materiais do professor e notas por turma/módulo, com contagem de materiais, médias e estados vazios responsivos. Os materiais já eram retornados para todas as matrículas do perfil; nenhuma mudança de banco foi necessária para isso. Professores agora podem, ao alterar a data de uma aula futura, escolher uma ou mais aulas coincidentes em outras turmas associadas ao mesmo professor. O reagendamento em grupo é atômico por uma RPC com RLS e validação no banco para mesmo professor, mesma data original, frequência ausente, acesso às turmas e conflitos de calendário. Migration pendente para aplicação manual: `202612140014_atomic_teacher_lesson_reschedule.sql`, após 013. O profile modal pelo diretório geral de alunos também segue neste conjunto de alterações locais.
+Em 15/12/2026: commit `d35a9e8` (`feat: melhora portal e reagendamento de aulas`) reorganizou o portal do aluno para separar materiais e notas por turma/módulo, com médias, contagens e estados vazios responsivos; também incluiu o acesso ao perfil pelo diretório geral de alunos. Materiais já eram retornados para todas as matrículas do perfil, sem migration adicional. Professores podem escolher aulas de outras turmas associadas ao mesmo professor, na mesma data, para reagendar juntas. A RPC valida acesso, professor, frequência e conflitos, e aplica as mudanças atomicamente. Migration pendente para aplicação manual: `202612140014_atomic_teacher_lesson_reschedule.sql`, após 013.
 
-Validação atual: `npm run build` e `git diff --check` passaram. Build em 604,45 kB no bundle principal, com aviso conhecido do Vite para chunks acima de 500 kB. A migration 014 não foi aplicada remotamente; a operação do RPC depende de sua aplicação no Supabase.
+Validação atual: `npm run build` e `git diff --check` passaram. Build em 604,70 kB no bundle principal, com aviso conhecido do Vite para chunks acima de 500 kB. A migration 014 não foi aplicada remotamente; a operação do RPC depende de sua aplicação no Supabase.
 
 Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário confirmou migrations 011–013, configuração do segredo e deploy da função. A chamada remota com código/PIN fictícios retornou `401` com a mensagem genérica esperada para credencial inválida, sem dados pessoais; isso confirma execução do endpoint e acesso ao RPC. Próxima etapa: emitir credencial de teste pela gestão e validar consulta, escopo, materiais e revogação pela interface, sem compartilhar código/PIN.
 
