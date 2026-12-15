@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, useEffect } from 'react'
 import { ArrowLeft, BookOpen, Check, ChevronDown, ClipboardCheck, Download, FileText, GraduationCap, LayoutDashboard, LogOut, Pencil, Plus, Search, Settings2, Trash2, Upload, Users, X } from 'lucide-react'
 import type { AppData, AttendanceStatus, ClassGroup, Model, Module, ModuleMaterial, Scores, Student, Weekday } from './types'
 import { loadCurrentTeacher, loadWorkspace, persistWorkspaceDiff, rescheduleTeacherLessons } from './services/database'
+import { rescheduleLesson } from './utils/schedule'
 import ClassScheduleFields, { weekdayLabels, weekdays } from './features/turmas/components/ClassScheduleFields'
 import { createDefaultModulesForCourse } from './features/turmas/utils/courseCurricula'
 import ConfirmDialog from './components/overlays/ConfirmDialog'
@@ -256,7 +257,7 @@ export default function App() {
       setData(refreshed)
       const movedDate = refreshed.classes.find((item) => item.id === group.id)?.attendanceSessions.find((item) => item.id === sessionId)?.date
       setError('')
-      notify(uniqueOtherClassIds.length ? 'A aula desta turma e as aulas selecionadas foram adiadas para a nova data.' : 'Data da aula alterada. As demais aulas mantiveram suas datas.')
+      notify(uniqueOtherClassIds.length ? 'A aula desta turma e as aulas selecionadas foram adiadas para a nova data.' : 'Data da aula alterada e calendário recalculado.')
       return movedDate
     } catch {
       setError(t('Não foi possível reagendar as aulas. Atualize os dados e confira se alguma aula já foi alterada ou recebeu frequência.'))
@@ -499,6 +500,7 @@ function AttendanceRegister({ group, students, otherClasses, onSave, onReschedul
   const [date, setDate] = useState(nextLessonDate)
   const [editingReschedule, setEditingReschedule] = useState(false)
   const [selectedOtherClassIds, setSelectedOtherClassIds] = useState<string[]>([])
+  const selectOtherClassesRef = useRef<HTMLInputElement>(null)
   const [newLessonDate, setNewLessonDate] = useState(displayDateInput(nextLessonDate, locale))
   const activeSession = group.attendanceSessions.find((session) => session.date === date)
   const plannedEndDate = sessions.at(-1)?.date
@@ -510,31 +512,43 @@ function AttendanceRegister({ group, students, otherClasses, onSave, onReschedul
   useEffect(() => { setSelectedOtherClassIds([]) }, [group.id, activeSession?.id])
   useEffect(() => { setNewLessonDate(displayDateInput(activeSession?.date ?? date, locale)) }, [activeSession?.id, activeSession?.date, date, locale])
   const parsedNewLessonDate = parseDateInput(newLessonDate, locale)
+  const currentDestinationSession = activeSession && parsedNewLessonDate
+    ? group.attendanceSessions.find((item) => item.id !== activeSession.id && item.date === parsedNewLessonDate)
+    : undefined
+  const currentReschedulePreview = activeSession && parsedNewLessonDate
+    ? rescheduleLesson(group.attendanceSessions, activeSession.id, parsedNewLessonDate, group.weekdays)
+    : undefined
+  const currentDestinationBlocked = Boolean(currentDestinationSession && Object.keys(currentDestinationSession.attendance).length)
   const relatedLessons = activeSession ? otherClasses.flatMap((otherGroup) => {
     const session = otherGroup.attendanceSessions.find((item) => item.date === activeSession.date)
     if (!session) return []
+    const destinationSession = parsedNewLessonDate && otherGroup.attendanceSessions.find((item) => item.id !== session.id && item.date === parsedNewLessonDate)
     const blockedReason = Object.keys(session.attendance).length
       ? 'Aula já possui frequência registrada'
-      : parsedNewLessonDate && otherGroup.attendanceSessions.some((item) => item.id !== session.id && item.date === parsedNewLessonDate)
-        ? 'Já existe uma aula na nova data'
+      : destinationSession && Object.keys(destinationSession.attendance).length
+        ? 'A aula na nova data já possui frequência e não pode ser deslocada.'
         : ''
     return [{ group: otherGroup, session, blockedReason }]
   }) : []
   const movableRelatedLessons = relatedLessons.filter((item) => !item.blockedReason)
   const allRelatedSelected = movableRelatedLessons.length > 0 && movableRelatedLessons.every((item) => selectedOtherClassIds.includes(item.group.id))
   const selectedRelatedClassIds = movableRelatedLessons.filter((item) => selectedOtherClassIds.includes(item.group.id)).map((item) => item.group.id)
+  useEffect(() => {
+    if (selectOtherClassesRef.current) selectOtherClassesRef.current.indeterminate = selectedRelatedClassIds.length > 0 && selectedRelatedClassIds.length < movableRelatedLessons.length
+  }, [selectedRelatedClassIds.length, movableRelatedLessons.length])
   return <section className="attendance-panel">
     <div className="attendance-heading"><div><h2>{t('Calendário e frequência')}</h2><p>{group.weeklyLessons} {t(group.weeklyLessons === 1 ? 'aula semanal' : 'aulas semanais')} · {sessions.length} {t('de')} {group.weeklyLessons * 48} {t('aulas planejadas')}{group.startDate ? ` · ${t('início')} ${new Date(`${group.startDate}T12:00:00`).toLocaleDateString(locale)}` : ''}{plannedEndDate ? ` · ${t('término estimado')} ${new Date(`${plannedEndDate}T12:00:00`).toLocaleDateString(locale)}` : ''}</p></div>{sessions.length ? <label className="field-label">{t('Aula do calendário')}<select value={date} onChange={(event) => setDate(event.target.value)}>{sessions.map((session) => <option key={session.id} value={session.date}>{t('Aula')} {session.lessonNumber ?? '—'} · {new Date(`${session.date}T12:00:00`).toLocaleDateString(locale)}{session.holidayAdjusted ? ` · ${t('ajustada por feriado')}` : ''}</option>)}</select></label> : <label className="field-label">{t('Data da aula')}<input type="date" value={date} max={today} onChange={(event) => setDate(event.target.value)} /></label>}</div>
     <div className="attendance-history"><strong>{t('Próximas aulas')}</strong>{upcomingLessons.length ? upcomingLessons.map((session) => <button key={session.id} className={session.date === date ? 'active' : ''} onClick={() => setDate(session.date)}>{t('Aula')} {session.lessonNumber} · {new Date(`${session.date}T12:00:00`).toLocaleDateString(locale)}</button>) : <span>{t('Nenhuma aula futura planejada.')}</span>}</div>
     {activeSession?.lessonNumber && activeSession.date >= today && !Object.keys(activeSession.attendance).length && <div className="reschedule-row">
       {editingReschedule ? <>
         <label className="field-label">{t('Nova data da aula')}<input type="text" inputMode="numeric" autoComplete="off" maxLength={10} placeholder={locale === 'pt-BR' ? 'DD/MM/AAAA' : 'MM/DD/YYYY'} value={newLessonDate} onChange={(event) => setNewLessonDate(formatPartialDateInput(event.target.value))} aria-describedby="reschedule-date-format" required /><small id="reschedule-date-format" className="form-description">{t('Informe a data no formato indicado.')}</small></label>
+        {currentDestinationSession && <p className={`reschedule-notice${currentDestinationBlocked ? ' error' : ''}`} role="status">{currentDestinationBlocked ? t('A aula que já está nesta data tem frequência registrada e não pode ser deslocada.') : currentReschedulePreview?.displacedSession ? t('A aula que já está nesta data será adiada para') + ` ${new Date(`${currentReschedulePreview.displacedSession.date}T12:00:00`).toLocaleDateString(locale)}. ${t('A numeração do calendário será recalculada.')}` : ''}</p>}
         {relatedLessons.length > 0 && <div className="reschedule-other-classes">
           <p>{t('Selecione as turmas que serão reagendadas para a mesma data.')}</p>
-          <label><input type="checkbox" checked={allRelatedSelected} disabled={!parsedNewLessonDate || parsedNewLessonDate < today || parsedNewLessonDate === activeSession.date || movableRelatedLessons.length === 0} onChange={(event) => setSelectedOtherClassIds(event.currentTarget.checked ? movableRelatedLessons.map((item) => item.group.id) : [])} /><span>{t('Adiar também nas outras turmas deste professor')} ({movableRelatedLessons.length})</span></label>
+          <label><input ref={selectOtherClassesRef} type="checkbox" checked={allRelatedSelected} disabled={!parsedNewLessonDate || parsedNewLessonDate < today || parsedNewLessonDate === activeSession.date || movableRelatedLessons.length === 0} onChange={(event) => setSelectedOtherClassIds(event.currentTarget.checked ? movableRelatedLessons.map((item) => item.group.id) : [])} /><span>{t('Adiar também nas outras turmas deste professor')} ({movableRelatedLessons.length})</span></label>
           {relatedLessons.map(({ group: otherGroup, blockedReason }) => <label key={otherGroup.id}><input type="checkbox" checked={selectedOtherClassIds.includes(otherGroup.id) && !blockedReason} disabled={Boolean(blockedReason) || !parsedNewLessonDate || parsedNewLessonDate < today || parsedNewLessonDate === activeSession.date} onChange={(event) => { const checked = event.currentTarget.checked; setSelectedOtherClassIds((current) => checked ? [...new Set([...current, otherGroup.id])] : current.filter((id) => id !== otherGroup.id)) }} /><span>{otherGroup.name}<br /><small>{blockedReason ? t(blockedReason) : new Date(`${activeSession.date}T12:00:00`).toLocaleDateString(locale)}</small></span></label>)}
         </div>}
-        <button className="button button-dark" disabled={!parsedNewLessonDate || parsedNewLessonDate < today || parsedNewLessonDate === activeSession.date} onClick={() => { if (!parsedNewLessonDate) return; void onReschedule(activeSession.id, parsedNewLessonDate, selectedRelatedClassIds).then((movedDate) => { if (movedDate) { setDate(movedDate); setEditingReschedule(false); setSelectedOtherClassIds([]) } }) }}>{t('Salvar nova data')}</button>
+        <button className="button button-dark" disabled={!parsedNewLessonDate || parsedNewLessonDate < today || parsedNewLessonDate === activeSession.date || currentDestinationBlocked} onClick={() => { if (!parsedNewLessonDate) return; void onReschedule(activeSession.id, parsedNewLessonDate, selectedRelatedClassIds).then((movedDate) => { if (movedDate) { setDate(movedDate); setEditingReschedule(false); setSelectedOtherClassIds([]) } }) }}>{t('Salvar nova data')}</button>
         <button className="button button-outline" onClick={() => { setEditingReschedule(false); setSelectedOtherClassIds([]) }}>{t('Cancelar')}</button>
       </> : <button className="button button-light" onClick={() => setEditingReschedule(true)}>{t('Alterar data desta aula')}</button>}
     </div>}

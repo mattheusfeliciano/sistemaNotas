@@ -105,9 +105,26 @@ export function recalculateFutureLessons(existing: AttendanceSession[], oldWeekd
 
 export function rescheduleLesson(existing: AttendanceSession[], sessionId: string, newDate: string, weekdays: Weekday[]) {
   const target = existing.find((session) => session.id === sessionId)
-  if (!target || !isValidDateKey(newDate) || existing.some((session) => session.id !== sessionId && session.date === newDate)) return undefined
-  const lessons = existing.map((session) => session.id === sessionId ? { ...session, date: newDate, holidayAdjusted: false } : session)
+  if (!target || !isValidDateKey(newDate) || target.date === newDate || Object.keys(target.attendance).length) return undefined
+  const displaced = existing.find((session) => session.id !== sessionId && session.date === newDate)
+  if (displaced && Object.keys(displaced.attendance).length) return undefined
+
+  let displacedDate: string | undefined
+  if (displaced) {
+    const weekday = displaced.weekday ?? (Object.keys(weekdayNumber).find((day) => weekdayNumber[day as Weekday] === dateFromKey(newDate).getDay()) as Weekday)
+    const daysAhead = (weekdayNumber[weekday] - dateFromKey(newDate).getDay() + 7) % 7 || 7
+    let candidate = addDays(dateFromKey(newDate), daysAhead)
+    const occupiedDates = new Set(existing.filter((session) => session.id !== sessionId && session.id !== displaced.id).map((session) => session.date))
+    while (occupiedDates.has(dateKey(candidate))) candidate = addDays(candidate, 7)
+    displacedDate = dateKey(candidate)
+  }
+
+  const lessons = existing.map((session) => session.id === sessionId
+    ? { ...session, date: newDate, holidayAdjusted: false }
+    : session.id === displaced?.id
+      ? { ...session, date: displacedDate! }
+      : session)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((session, index) => ({ ...session, lessonNumber: index + 1 }))
-  return { lessons, weekdays }
+  return { lessons, weekdays, displacedSession: displaced && displacedDate ? { id: displaced.id, date: displacedDate } : undefined }
 }
