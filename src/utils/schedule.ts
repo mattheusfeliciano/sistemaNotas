@@ -103,23 +103,11 @@ export function recalculateFutureLessons(existing: AttendanceSession[], oldWeekd
   return [...preserved, ...generated].sort((a, b) => a.date.localeCompare(b.date)).map((session, index) => ({ ...session, lessonNumber: index + 1 }))
 }
 
-export function rescheduleLesson(existing: AttendanceSession[], sessionId: string, newDate: string, weekdays: Weekday[], lessonsPerWeekday: number, createId: () => string) {
+export function rescheduleLesson(existing: AttendanceSession[], sessionId: string, newDate: string, weekdays: Weekday[]) {
   const target = existing.find((session) => session.id === sessionId)
-  if (!target || !target.weekday || target.occurrence === undefined || !isValidDateKey(newDate)) return undefined
-  const targetOccurrence = target.occurrence
-  const newWeekday = (Object.keys(weekdayNumber) as Weekday[]).find((weekday) => weekdayNumber[weekday] === dateFromKey(newDate).getDay())
-  if (!newWeekday || weekdays.some((weekday) => weekday !== target.weekday && weekday === newWeekday)) return undefined
-  const movedLane = existing.filter((session) => session.weekday === target.weekday && session.occurrence !== undefined && session.occurrence >= targetOccurrence)
-  const preserved = existing.filter((session) => !movedLane.includes(session))
-  if (preserved.some((session) => session.date === newDate)) return undefined
-  const updatedWeekdays = weekdays.map((weekday) => weekday === target.weekday ? newWeekday : weekday)
-  const relabeledHistory = preserved.map((session) => session.weekday === target.weekday && session.occurrence !== undefined && session.occurrence < targetOccurrence ? { ...session, weekday: newWeekday } : session)
-  const replacement = generateCourseLessons(newDate, [newWeekday], lessonsPerWeekday, createId, { [newWeekday]: targetOccurrence }, newDate)
-  if (!replacement.length) return undefined
-  replacement.forEach((session, index) => {
-    const previous = movedLane.find((item) => item.occurrence === session.occurrence)
-    replacement[index] = { ...session, id: previous?.id ?? session.id, attendance: previous?.attendance ?? session.attendance }
-  })
-  const lessons = [...relabeledHistory, ...replacement].sort((a, b) => a.date.localeCompare(b.date)).map((session, index) => ({ ...session, lessonNumber: index + 1 }))
-  return { lessons, weekdays: updatedWeekdays }
+  if (!target || !isValidDateKey(newDate) || existing.some((session) => session.id !== sessionId && session.date === newDate)) return undefined
+  const lessons = existing.map((session) => session.id === sessionId ? { ...session, date: newDate, holidayAdjusted: false } : session)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((session, index) => ({ ...session, lessonNumber: index + 1 }))
+  return { lessons, weekdays }
 }

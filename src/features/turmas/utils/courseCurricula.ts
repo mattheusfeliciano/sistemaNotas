@@ -2,7 +2,9 @@ import type { Module } from '../../../types'
 
 const professionalInformaticsSubjects = [
   { name: 'Sistemas Operacionais', model: 'nota-unica' },
-  { name: 'Office', model: 'office' },
+  { name: 'Word', model: 'prova-trabalhos', officeComponent: true },
+  { name: 'Excel', model: 'prova-trabalhos', officeComponent: true },
+  { name: 'PowerPoint', model: 'prova-trabalhos', officeComponent: true },
   { name: 'Edição de Vídeo', model: 'nota-unica' },
   { name: 'Digitação', model: 'nota-unica' },
   { name: 'Montagem e Manutenção', model: 'nota-unica' },
@@ -21,5 +23,6 @@ export function createDefaultModulesForCourse(courseName: string, createId: () =
     order: index + 1,
     status: 'andamento',
     model: subject.model,
+    officeComponent: 'officeComponent' in subject ? subject.officeComponent : false,
   }))
 }

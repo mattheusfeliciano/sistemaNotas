@@ -55,6 +55,7 @@ O terminal informa o endereço local, geralmente `http://localhost:5173`.
    - [`202612140003_class_schedule.sql`](supabase/migrations/202612140003_class_schedule.sql)
    - [`202612140004_course_lesson_calendar.sql`](supabase/migrations/202612140004_course_lesson_calendar.sql)
    - [`202612140005_it_professional_grading.sql`](supabase/migrations/202612140005_it_professional_grading.sql)
+   - [`202612140006_office_component_modules.sql`](supabase/migrations/202612140006_office_component_modules.sql)
 3. Em um banco existente, não execute a migration inicial de novo. Confira o schema atual e aplique apenas as migrations ainda pendentes. Uma migration já executada não deve ser reaplicada.
 4. Ative o provedor **Email** em **Authentication → Sign In / Providers**.
 5. Configure **Authentication → URL Configuration** com o endereço local e os domínios publicados/preview usados no projeto.

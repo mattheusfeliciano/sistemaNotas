@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { useLocale } from '../../contexts/LocaleContext'
 
 type ConfirmDialogProps = {
   title: string
@@ -10,6 +11,7 @@ type ConfirmDialogProps = {
 }
 
 export default function ConfirmDialog({ title, description, confirmLabel, onCancel, onConfirm }: ConfirmDialogProps) {
+  const { t } = useLocale()
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -33,8 +35,8 @@ export default function ConfirmDialog({ title, description, confirmLabel, onCanc
 
   return <div className="modal-backdrop confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !submitting) onCancel() }}>
     <section className="modal-panel confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-description">
-      <div className="confirm-heading"><span className="confirm-icon"><AlertTriangle size={19} /></span><div><h2 id="confirm-title">{title}</h2><p id="confirm-description">{description}</p></div></div>
-      <div className="form-actions confirm-actions"><button className="button button-outline" type="button" disabled={submitting} onClick={onCancel}>Cancelar</button><button className="button button-dark" type="button" disabled={submitting} onClick={() => void confirm()}>{submitting ? 'Excluindo…' : confirmLabel}</button></div>
+      <div className="confirm-heading"><span className="confirm-icon"><AlertTriangle size={19} /></span><div><h2 id="confirm-title">{t(title)}</h2><p id="confirm-description">{t(description)}</p></div></div>
+      <div className="form-actions confirm-actions"><button className="button button-outline" type="button" disabled={submitting} onClick={onCancel}>{t('Cancelar')}</button><button className="button button-dark" type="button" disabled={submitting} onClick={() => void confirm()}>{submitting ? t('Excluindo…') : t(confirmLabel)}</button></div>
     </section>
   </div>
 }

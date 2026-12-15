@@ -24,8 +24,19 @@ export function moduleAverage(model: Model, scores?: Scores): number | null {
 }
 
 export function courseAverage(student: { scores: Record<string, Scores> }, modules: { id: string; model: Model; status: string }[]): number | null {
-  const grades = modules.filter((module) => module.status === 'concluido').map((module) => moduleAverage(module.model, student.scores[module.id])).filter((grade): grade is number => grade !== null)
+  const officeComponents = modules.filter((module) => 'officeComponent' in module && module.officeComponent)
+  const regularGrades = modules.filter((module) => !('officeComponent' in module && module.officeComponent) && module.status === 'concluido').map((module) => moduleAverage(module.model, student.scores[module.id])).filter((grade): grade is number => grade !== null)
+  const officeGrade = officeAverage(student, officeComponents)
+  const grades = officeGrade === null ? regularGrades : [...regularGrades, officeGrade]
   return grades.length ? Math.round((grades.reduce((sum, grade) => sum + grade, 0) / grades.length) * 100) / 100 : null
+}
+
+export function officeAverage(student: { scores: Record<string, Scores> }, modules: { id: string; model: Model; status: string }[]): number | null {
+  if (modules.length !== 3 || modules.some((module) => module.status !== 'concluido')) return null
+  const grades = modules.map((module) => moduleAverage(module.model, student.scores[module.id]))
+  if (grades.some((grade) => grade === null)) return null
+  const total = (grades as number[]).reduce((sum, grade) => sum + grade, 0)
+  return Math.round((total / grades.length) * 100) / 100
 }
 
 export function performance(grade: number | null, passingGrade: number): 'Aprovado' | 'Recuperação' | 'Reprovado' | 'Pendente' {
