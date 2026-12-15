@@ -34,7 +34,7 @@ Ponto é um painel web para gestão de turmas, alunos, módulos, notas, frequên
 
 ## Etapa em andamento / último ponto
 
-O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O commit `1c47684` registra gestão escolar, controle de acesso e o botão para mostrar/ocultar senha. O commit `ac8f3d2` implementa perfis permanentes e matrículas separadas (migration 011). Documentos privados e materiais por módulo foram implementados localmente; migration 012 está pendente de aplicação manual.
+O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O commit `1c47684` registra gestão escolar, controle de acesso e o botão para mostrar/ocultar senha. O commit `ac8f3d2` implementa perfis permanentes e matrículas separadas (migration 011). O commit `eecc1eb` registra documentos privados e materiais por módulo (migration 012).
 
 Continuam **não implementados**:
 
@@ -62,7 +62,7 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 ## Alterações locais na última retomada
 
-A implementação pendente da etapa 012 inclui upload de PDF privado para alunos, download assinado temporário, administração de links HTTPS do Google Drive por módulo, validações na interface e no banco, e estilos responsivos para celular. Está pronta para validação/build e commit. O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar.
+Etapas de cadastro permanente/matrícula e documentos/materiais foram implementadas e commitadas. `npm run build` e `git diff --check` passaram para a etapa 012; a migration precisa ser aplicada manualmente antes de usar os recursos conectados ao Supabase. O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar.
 
 ## Validação registrada
 
@@ -75,6 +75,7 @@ A implementação pendente da etapa 012 inclui upload de PDF privado para alunos
 - Olho de senha aplicado no login/cadastro; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
 - Perfis permanentes, matrícula reutilizável e encerramento sem apagar notas/frequência implementados. `npm run build` e `git diff --check` passaram; migration 011 ainda não foi aplicada ou validada no Supabase remoto.
 - Documentos e certificados: bucket privado (10 MB/PDF), permissões de gestão/professor e links de materiais por módulo via Drive. Migration 012 não foi aplicada remotamente.
+- Build de produção da etapa 012 passou (`tsc -b && vite build`); o bundle principal (573,64 kB) gera o aviso conhecido do Vite sobre divisão de chunks acima de 500 kB.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto
