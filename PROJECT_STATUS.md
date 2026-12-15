@@ -81,6 +81,9 @@ Na tela geral de Alunos, tocar no nome ou avatar abre o perfil da matrícula cor
 
 ## Validação registrada
 
+- 15/12/2026: commit `9384389` (`fix: ajusta experiência mobile e favicon`) reúne o refinamento responsivo mobile e o fallback PNG do favicon. `npm run build` e `git diff --check` passaram. Próximo passo: conferir o layout em aparelho físico e o favicon após o deploy; esta etapa teve revisão estática, sem aparelho disponível.
+- 15/12/2026: favicon de produção reforçado com fallback PNG (`public/ponto-icon.png`) junto ao SVG existente. `npm run build` e `git diff --check` passaram; confirmar carregamento após publicar no Cloudflare Pages, pois a falha relatada ocorre no ambiente remoto.
+
 - `npm run build`: passou com os papéis e o bloqueio de contas pendentes; será repetido após concluir a tela de gestão.
 - `npm run build`: passou com a tela de gestão, serviços e RPCs da migration 008; o bundle principal ultrapassa 500 kB.
 - `git diff --check`: sem erros.

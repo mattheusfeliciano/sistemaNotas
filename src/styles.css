@@ -92,3 +92,60 @@ body,.app-shell,.main-area{min-height:100vh;min-height:100dvh}
 .reschedule-other-classes input{width:17px;height:17px;flex:none;accent-color:#171717}
 .reschedule-other-classes label:has(input:disabled){color:#918d83;background:#f7f5ef}
 @media(max-width:600px){.student-portal-summary{gap:7px}.student-portal-summary article{padding:10px}.student-portal-summary article span{font-size:9px}.student-portal-course-header{grid-template-columns:36px minmax(0,1fr) auto!important;gap:9px!important;padding:12px!important}.student-portal-course-icon{width:36px;height:36px}.student-portal-course-title h2{font-size:15px!important}.student-portal-course-title p{font-size:10px!important}.student-portal-status{font-size:8px;padding:4px 7px}.student-portal-average{grid-column:2/4;justify-self:start}.student-portal-average strong{font-size:19px!important}.student-portal-materials,.student-portal-grades{padding:12px}.student-portal-material-groups,.student-portal-module-list{grid-template-columns:1fr}}
+
+/* Mobile app layout refinements */
+.app-shell,.main-area,.content{min-width:0}
+@media(max-width:740px){
+  html{background:#fff9e9;scroll-padding-top:12px}
+  body{overflow-x:hidden;overscroll-behavior-x:none}
+  .sidebar{min-height:58px;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:#fffdf7}
+  .brand{gap:10px;padding:0 2px}
+  .brand-icon{width:35px;height:35px;border-radius:10px}
+  .brand strong{font-size:22px}
+  .brand small{font-size:7px;letter-spacing:1.1px}
+  .topbar{position:relative;min-height:46px;height:auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));gap:8px}
+  .breadcrumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar-right{flex:none}
+  .content{padding:24px 16px calc(100px + env(safe-area-inset-bottom))}
+  .dashboard-top{gap:12px;align-items:center}
+  .dashboard-top>div{min-width:0}
+  .dashboard-top>.button{flex:none}
+  .overview-card{min-width:0}
+  .overview-card>div:nth-child(2){min-width:0}
+  .overview-card>div span{line-height:1.35}
+  .section-heading{width:100%}
+  .backup-actions{flex-wrap:wrap}
+  .class-grid{align-items:stretch}
+  .class-card,.class-card-main{min-width:0}
+  .class-card-main h3,.class-card-main p{overflow-wrap:anywhere}
+  .class-heading{min-width:0}
+  .class-heading>div:first-child{min-width:0}
+  .class-heading h1{overflow-wrap:anywhere}
+  .heading-actions .button{min-height:40px}
+  .class-stats{align-items:stretch}
+  .stat-card{min-width:0}
+  .stat-card>strong{font-size:19px;overflow-wrap:anywhere}
+  .toolbar-actions{min-width:0}
+  .toolbar-actions .button{min-height:38px}
+  .mobile-bottom-nav{min-height:64px;padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom));box-shadow:0 -5px 18px #1717170a}
+  .mobile-nav-item{min-height:48px;gap:3px}
+  .mobile-nav-item span{font-size:9px;letter-spacing:-.1px}
+  .modal-backdrop{align-items:end;padding:0;background:#17171766}
+  .modal-panel,.modal-panel-wide{width:100%!important;max-height:calc(100dvh - env(safe-area-inset-top) - 10px);padding:20px 18px calc(18px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;border-bottom:0;box-shadow:0 -3px 16px #1717171c;overscroll-behavior:contain}
+  .modal-head{position:sticky;top:0;z-index:1;margin:-20px -18px 17px;padding:20px 18px 12px;background:#fffdf7}
+}
+@media(max-width:390px){
+  .content{padding-right:14px;padding-left:14px}
+  .dashboard-top{align-items:flex-start}
+  .dashboard-top>.button{font-size:9px;padding:8px}
+  .overview-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .overview-card{height:82px;padding:9px}
+  .overview-card strong{font-size:17px}
+  .class-grid{grid-template-columns:1fr}
+  .class-card-main{height:142px}
+  .mobile-bottom-nav{grid-template-columns:repeat(5,minmax(0,1fr));padding-right:max(4px,env(safe-area-inset-right));padding-left:max(4px,env(safe-area-inset-left))}
+  .mobile-nav-item span{font-size:8px}
+  .mobile-nav-item svg{width:18px;height:18px}
+  .student-row{padding-right:9px;padding-left:9px}
+  .attendance-student{padding-right:8px;padding-left:8px}
+}
