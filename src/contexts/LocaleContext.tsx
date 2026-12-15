@@ -6,12 +6,45 @@ export type Locale = 'pt-BR' | 'en-US'
 export function getCurrentLocale(): Locale {
   try { return localStorage.getItem('ponto-locale') === 'en-US' ? 'en-US' : 'pt-BR' } catch { return document.documentElement.lang === 'en-US' ? 'en-US' : 'pt-BR' }
 }
-
 const translations: Record<string, string> = Object.fromEntries([
   ['ESPAÇO DE TRABALHO', 'WORKSPACE'],
   ['Minhas turmas', 'My classes'],
   ['TURMA ABERTA', 'OPEN CLASS'],
   ['Preferências', 'Settings'],
+  ['PAINEL DE GESTÃO', 'SCHOOL MANAGEMENT'],
+  ['Turmas da escola', 'School classes'],
+  ['Gestão da escola', 'School management'],
+  ['Equipe da escola', 'School team'],
+  ['Aprove contas, defina papéis e associe professores às turmas.', 'Approve accounts, set roles, and link teachers to classes.'],
+  ['conta cadastrada', 'account registered'],
+  ['contas cadastradas', 'accounts registered'],
+  ['Atualizar', 'Refresh'],
+  ['Carregando contas…', 'Loading accounts…'],
+  ['Não foi possível carregar a equipe. Verifique a migration de gestão e tente novamente.', 'Could not load the team. Check that the management migration is applied, then try again.'],
+  ['Ainda não há contas cadastradas.', 'There are no registered accounts yet.'],
+  ['Mostrar senha', 'Show password'],
+  ['Ocultar senha', 'Hide password'],
+  ['Somente a gestão pode cadastrar ou remover professores.', 'Only management can add or remove teachers.'],
+  ['Somente a gestão pode cadastrar professores.', 'Only management can add teachers.'],
+  ['Somente a gestão pode remover professores.', 'Only management can remove teachers.'],
+  ['Acesso da equipe atualizado.', 'Team access updated.'],
+  ['Não foi possível salvar. Verifique o papel, o status e os vínculos da equipe.', 'Could not save. Check the team role, status, and teacher links.'],
+  ['Ativo', 'Active'],
+  ['Bloqueado', 'Blocked'],
+  ['Sua conta', 'Your account'],
+  ['Perfil', 'Role'],
+  ['Perfil de', 'Role for'],
+  ['Gestão', 'Management'],
+  ['Acesso', 'Access'],
+  ['Acesso de', 'Access for'],
+  ['Professor do catálogo', 'Teacher directory entry'],
+  ['Professor associado', 'Assigned teacher'],
+  ['Cadastro ainda não vinculado', 'Teacher record not linked yet'],
+  ['Peça à gestão para vincular sua conta a um cadastro de professor antes de criar turmas.', 'Ask management to link your account to a teacher record before creating classes.'],
+  ['Não foi possível verificar seu vínculo de professor. Tente novamente ou atualize a página.', 'Could not verify your teacher link. Try again or refresh the page.'],
+  ['Vínculo de professor para', 'Teacher link for'],
+  ['Sem vínculo', 'No link'],
+  ['Cadastre o nome do professor em Configurações → Preferências para vincular as turmas.', 'Add the teacher under Settings → Preferences to link their classes.'],
   ['Feito para dar espaço ao que importa: ensinar.', 'Made to give space to what matters: teaching.'],
   ['Painel', 'Dashboard'],
   ['Salvando…', 'Saving…'],
@@ -117,6 +150,9 @@ const translations: Record<string, string> = Object.fromEntries([
   ['Sua senha', 'Your password'],
   ['voce@exemplo.com', 'you@example.com'],
   ['Aguarde…', 'Please wait…'],
+  ['Sua conta aguarda liberação da gestão da escola.', 'Your account is waiting for approval by school management.'],
+  ['Esta conta não tem acesso liberado. Fale com a gestão da escola.', 'This account does not have access. Please contact school management.'],
+  ['Não foi possível verificar as permissões da conta. Tente novamente.', 'Could not verify account access. Please try again.'],
   ['Ao continuar, você confirma que está usando este espaço para gerenciar suas próprias turmas.', 'By continuing, you confirm you are using this space to manage your own classes.'],
   ['CONFIGURAÇÃO NECESSÁRIA', 'SETUP REQUIRED'],
   ['Conecte seu projeto Supabase', 'Connect your Supabase project'],
@@ -124,7 +160,7 @@ const translations: Record<string, string> = Object.fromEntries([
   ['Verificando sessão…', 'Checking session…'],
   ['Não foi possível verificar sua sessão. Tente recarregar a página.', 'Could not verify your session. Try reloading the page.'],
   ['Use uma senha com pelo menos 8 caracteres.', 'Use a password with at least 8 characters.'],
-  ['Conta criada. Confira seu e-mail para confirmar o endereço antes de entrar.', 'Account created. Check your email to confirm your address before signing in.'],
+  ['Conta criada. Confirme o e-mail; depois aguarde a liberação da gestão.', 'Account created. Confirm your email, then wait for school management to approve access.'],
   ['Não foi possível criar a conta. Verifique os dados e tente novamente.', 'Could not create the account. Check your details and try again.'],
   ['E-mail ou senha inválidos. Confira os dados e tente novamente.', 'Invalid email or password. Check your details and try again.'],
   ['Calendário e frequência', 'Calendar & attendance'],
@@ -134,6 +170,7 @@ const translations: Record<string, string> = Object.fromEntries([
   ['Nenhuma aula futura planejada.', 'No upcoming classes scheduled.'],
   ['Alterar data desta aula', 'Change this class date'],
   ['Nova data da aula', 'New class date'],
+  ['Informe a data no formato indicado.', 'Enter the date using the indicated format.'],
   ['Salvar nova data', 'Save new date'],
   ['Não há aula cadastrada nesta data.', 'No class is scheduled for this date.'],
   ['presentes', 'present'],
@@ -356,12 +393,4 @@ function translateConfirmation(text: string) {
   const duplicateName = text.match(/^Já existe um aluno chamado (.+) nesta turma\. (.+)$/)
   if (duplicateName) return `A student named ${duplicateName[1]} is already in this class. ${duplicateName[2] === 'Deseja salvar mesmo assim?' ? 'Save anyway?' : 'Add anyway?'}`
   return undefined
-}
-
-export function LanguageSwitch() {
-  const { locale, setLocale } = useLocale()
-  return <div className="language-switch" aria-label="Language / Idioma">
-    <button type="button" aria-label="Português do Brasil" aria-pressed={locale === 'pt-BR'} className={locale === 'pt-BR' ? 'active' : ''} onClick={() => setLocale('pt-BR')}><span aria-hidden="true">🇧🇷</span><span className="language-code">PT</span></button>
-    <button type="button" aria-label="English (United States)" aria-pressed={locale === 'en-US'} className={locale === 'en-US' ? 'active' : ''} onClick={() => setLocale('en-US')}><span aria-hidden="true">🇺🇸</span><span className="language-code">EN</span></button>
-  </div>
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Globe2, LockKeyhole, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Globe2, LockKeyhole, SlidersHorizontal, Trash2, UsersRound } from 'lucide-react'
 import type { CatalogItem } from '../../../types'
 import { useLocale } from '../../../contexts/LocaleContext'
 import { updateCurrentPassword } from '../../auth/services/authService'
+import StaffManagement from '../../management/components/StaffManagement'
 
 type CatalogKind = 'courses' | 'teachers'
 
@@ -13,17 +14,19 @@ type SettingsPanelProps = {
   courses: CatalogItem[]
   teachers: CatalogItem[]
   error: string
+  isManagement: boolean
+  currentUserId: string
   onSavePassingGrade: (grade: number) => Promise<boolean>
   onAddCatalog: (kind: CatalogKind, name: string) => Promise<void>
   onRemoveCatalog: (kind: CatalogKind, id: string) => Promise<void>
   onClose: () => void
 }
 
-type Section = 'language' | 'security' | 'preferences'
+type Section = 'language' | 'security' | 'preferences' | 'team'
 
-export default function SettingsPanel({ email, passingGrade, courses, teachers, error, onSavePassingGrade, onAddCatalog, onRemoveCatalog, onClose }: SettingsPanelProps) {
+export default function SettingsPanel({ email, passingGrade, courses, teachers, error, isManagement, currentUserId, onSavePassingGrade, onAddCatalog, onRemoveCatalog, onClose }: SettingsPanelProps) {
   const { locale, setLocale, t } = useLocale()
-  const [section, setSection] = useState<Section>('language')
+  const [section, setSection] = useState<Section>(isManagement ? 'team' : 'language')
   const [passwordError, setPasswordError] = useState('')
   const [passwordMessage, setPasswordMessage] = useState('')
   const [changingPassword, setChangingPassword] = useState(false)
@@ -73,7 +76,7 @@ export default function SettingsPanel({ email, passingGrade, courses, teachers, 
   }
 
   function catalogList(items: CatalogItem[], kind: CatalogKind) {
-    return <div className="catalog-list">{items.map((item) => <div key={item.id}><span>{item.name}</span><button type="button" aria-label={`${t(kind === 'courses' ? 'Excluir curso' : 'Excluir professor')} ${item.name}`} onClick={() => void onRemoveCatalog(kind, item.id)}><Trash2 size={14} /></button></div>)}{items.length === 0 && <p className="form-description">{t(kind === 'courses' ? 'Nenhum curso cadastrado.' : 'Nenhum professor cadastrado.')}</p>}</div>
+    return <div className="catalog-list">{items.map((item) => <div key={item.id}><span>{item.name}</span>{(kind === 'courses' || isManagement) && <button type="button" aria-label={`${t(kind === 'courses' ? 'Excluir curso' : 'Excluir professor')} ${item.name}`} onClick={() => void onRemoveCatalog(kind, item.id)}><Trash2 size={14} /></button>}</div>)}{items.length === 0 && <p className="form-description">{t(kind === 'courses' ? 'Nenhum curso cadastrado.' : 'Nenhum professor cadastrado.')}</p>}</div>
   }
 
   return <div className="settings-layout">
@@ -81,6 +84,7 @@ export default function SettingsPanel({ email, passingGrade, courses, teachers, 
       <button type="button" className={section === 'language' ? 'active' : ''} onClick={() => setSection('language')}><Globe2 size={17} />{t('Idioma e região')}</button>
       <button type="button" className={section === 'security' ? 'active' : ''} onClick={() => setSection('security')}><LockKeyhole size={17} />{t('Segurança da conta')}</button>
       <button type="button" className={section === 'preferences' ? 'active' : ''} onClick={() => setSection('preferences')}><SlidersHorizontal size={17} />{t('Preferências')}</button>
+      {isManagement && <button type="button" className={section === 'team' ? 'active' : ''} onClick={() => setSection('team')}><UsersRound size={17} />{t('Equipe da escola')}</button>}
     </nav>
 
     <div className="settings-content">
@@ -91,7 +95,9 @@ export default function SettingsPanel({ email, passingGrade, courses, teachers, 
 
       {section === 'security' && <section className="settings-section"><div className="settings-section-heading"><h3>{t('Segurança da conta')}</h3><p>{t('Gerencie o acesso da sua conta.')}</p></div><label className="field-label">{t('E-mail da conta')}<input value={email} readOnly /></label><form className="password-form" onSubmit={(event) => void changePassword(event)}><h4>{t('Alterar senha')}</h4><p className="form-description">{t('Informe sua senha atual e escolha uma nova senha com pelo menos 8 caracteres.')}</p><label className="field-label">{t('Senha atual')}<input name="currentPassword" type="password" autoComplete="current-password" minLength={1} maxLength={128} required /></label><label className="field-label">{t('Nova senha')}<input name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label><label className="field-label">{t('Confirmar nova senha')}<input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>{passwordError && <p className="form-error" role="alert">{passwordError}</p>}{passwordMessage && <p className="settings-success" role="status">{passwordMessage}</p>}<button className="button button-dark" type="submit" disabled={changingPassword}>{changingPassword ? t('Alterando senha…') : t('Atualizar senha')}</button></form></section>}
 
-      {section === 'preferences' && <section className="settings-section"><div className="settings-section-heading"><h3>{t('Preferências')}</h3><p>{t('A nota mínima é usada para classificar os resultados individuais como aprovados.')}</p></div><form className="form-stack settings-grade-form" onSubmit={(event) => void saveGrade(event)}><label className="field-label">{t('Nota mínima para aprovação')}<input name="passingGrade" type="number" min="0" max="10" step="0.1" defaultValue={passingGrade} /></label><button className="button button-dark" type="submit" disabled={savingGrade}>{savingGrade ? t('Salvando…') : t('Salvar preferências')}</button></form><div className="settings-catalog-grid"><section className="catalog-section"><h3>{t('Cursos')}</h3>{addCatalogForm('courses', 'Adicionar curso', 'Ex.: Design de interfaces')}{catalogList(courses, 'courses')}</section><section className="catalog-section"><h3>{t('Professores')}</h3>{addCatalogForm('teachers', 'Adicionar professor', 'Nome do professor')}{catalogList(teachers, 'teachers')}</section></div>{error && <p className="form-error" role="alert">{t(error)}</p>}</section>}
+      {section === 'preferences' && <section className="settings-section"><div className="settings-section-heading"><h3>{t('Preferências')}</h3><p>{t('A nota mínima é usada para classificar os resultados individuais como aprovados.')}</p></div><form className="form-stack settings-grade-form" onSubmit={(event) => void saveGrade(event)}><label className="field-label">{t('Nota mínima para aprovação')}<input name="passingGrade" type="number" min="0" max="10" step="0.1" defaultValue={passingGrade} /></label><button className="button button-dark" type="submit" disabled={savingGrade}>{savingGrade ? t('Salvando…') : t('Salvar preferências')}</button></form><div className="settings-catalog-grid"><section className="catalog-section"><h3>{t('Cursos')}</h3>{addCatalogForm('courses', 'Adicionar curso', 'Ex.: Design de interfaces')}{catalogList(courses, 'courses')}</section><section className="catalog-section"><h3>{t('Professores')}</h3>{isManagement ? addCatalogForm('teachers', 'Adicionar professor', 'Nome do professor') : <p className="form-description">{t('Somente a gestão pode cadastrar ou remover professores.')}</p>}{catalogList(teachers, 'teachers')}</section></div>{error && <p className="form-error" role="alert">{t(error)}</p>}</section>}
+
+      {section === 'team' && isManagement && <StaffManagement teachers={teachers} currentUserId={currentUserId} />}
 
       <div className="settings-footer"><button type="button" className="button button-outline" onClick={onClose}>{t('Fechar')}</button></div>
     </div>

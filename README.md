@@ -22,6 +22,25 @@ Aplicação web para professores organizarem turmas, alunos, avaliações e freq
 - Supabase Auth e Postgres com RLS.
 - Vitest para testes unitários.
 
+## Padrões do projeto e possibilidade de expansão
+
+O Ponto é uma aplicação web de página única (SPA): React 19 e TypeScript organizam a interface e o comportamento no navegador; Vite cuida do desenvolvimento e do build; Supabase fornece autenticação e Postgres; Cloudflare Pages publica os arquivos estáticos. A interface adapta idioma e formatos regionais entre Português do Brasil e English (United States).
+
+O código separa responsabilidades por funcionalidade em `src/features/`, mantém elementos compartilhados em `src/components/`, tipos em `src/types/`, cálculos e regras reutilizáveis em `src/utils/`, e integrações externas em `src/services/`. Alterações no banco são versionadas em migrations SQL. O acesso aos dados deve continuar protegido por políticas RLS no próprio Postgres; validações de interface melhoram o uso, mas não substituem regras no banco ou no servidor.
+
+Essa estrutura permite adicionar recursos sem concentrar toda a lógica na tela principal: relatórios e boletins podem virar uma feature própria; importação pode ter serviço e validação dedicados; novos idiomas podem ser adicionados ao contexto de localização; e funções privilegiadas ou tarefas agendadas podem ser movidas para Supabase Edge Functions ou Cloudflare Workers. Para crescer além do uso individual, os próximos passos de arquitetura seriam modelar escolas/equipes e papéis de usuário no banco, aplicar autorização por organização com RLS e adicionar trilha de auditoria, testes de integração e monitoramento.
+
+## Limites atuais dos planos gratuitos
+
+Os limites comerciais podem mudar. Os valores abaixo foram conferidos em dezembro de 2026 na documentação oficial:
+
+- **Supabase Free:** até dois projetos gratuitos por organização/conta elegível; 500 MB de banco por projeto; 5 GB de egress e 5 GB de egress em cache; 1 GB de arquivos; até 50 mil usuários ativos mensais. Projetos com pouca atividade podem ser pausados após uma semana. O plano não inclui backups automáticos do banco. Isso torna necessário manter backups próprios e aceitar que o primeiro acesso após uma pausa pode exigir a retomada do projeto. [Limites e cobrança do Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase) · [Planos do Supabase](https://supabase.com/pricing).
+- **Cloudflare Pages Free:** até 500 builds por mês, um build simultâneo, 20 mil arquivos por site e 25 MiB por arquivo. Deploys antigos são retidos por 30 dias, exceto os 100 mais recentes e o deploy de produção atual. [Limites do Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/).
+- **Arquitetura atual:** Pages serve o frontend estático e o navegador acessa o Supabase diretamente com a chave publicável. Não há backend próprio neste repositório para tarefas privilegiadas, integrações que dependam de segredo, filas ou processamento demorado. Quando esses casos aparecerem, implemente-os em Edge Functions/Workers e mantenha as credenciais fora do bundle do navegador. Se Pages Functions forem adicionadas, elas passam a seguir os limites de Workers.
+- **Operação e proteção de dados:** no plano gratuito do Supabase não há backup automático do banco. A exportação JSON do app é manual e contém dados pessoais; não é um substituto automático para backup restaurável e testado. O app também depende de disponibilidade e quotas compartilhadas dos provedores gratuitos.
+
+Essas cotas são adequadas para desenvolvimento, pilotos e uso pequeno, desde que o projeto seja acompanhado. Antes de depender dele para operação contínua com dados importantes, configure cópias de segurança verificáveis, monitore consumo e disponibilidade e avalie um plano com backups e sem pausa por inatividade.
+
 ## Rodar localmente
 
 Requisitos: Node.js 22 ou superior e npm.
@@ -56,11 +75,31 @@ O terminal informa o endereço local, geralmente `http://localhost:5173`.
    - [`202612140004_course_lesson_calendar.sql`](supabase/migrations/202612140004_course_lesson_calendar.sql)
    - [`202612140005_it_professional_grading.sql`](supabase/migrations/202612140005_it_professional_grading.sql)
    - [`202612140006_office_component_modules.sql`](supabase/migrations/202612140006_office_component_modules.sql)
+   - [`202612140007_single_school_staff_roles.sql`](supabase/migrations/202612140007_single_school_staff_roles.sql)
+   - [`202612140008_school_staff_management.sql`](supabase/migrations/202612140008_school_staff_management.sql)
+   - [`202612140009_management_only_teacher_catalog.sql`](supabase/migrations/202612140009_management_only_teacher_catalog.sql)
+   - [`202612140010_teacher_own_classes_and_catalog_visibility.sql`](supabase/migrations/202612140010_teacher_own_classes_and_catalog_visibility.sql)
 3. Em um banco existente, não execute a migration inicial de novo. Confira o schema atual e aplique apenas as migrations ainda pendentes. Uma migration já executada não deve ser reaplicada.
 4. Ative o provedor **Email** em **Authentication → Sign In / Providers**.
 5. Configure **Authentication → URL Configuration** com o endereço local e os domínios publicados/preview usados no projeto.
 
-As migrations criam tabelas e políticas RLS para restringir os dados às turmas de cada professor. O README não substitui a conferência do histórico/schema de um banco existente.
+As migrations criam tabelas e políticas RLS. A migration 007 permite que gestão veja as turmas da escola única e que professores acessem as próprias turmas ou as que estejam vinculadas à conta deles. O README não substitui a conferência do histórico/schema de um banco existente.
+
+> A versão do frontend com aprovação de contas consulta `profiles.staff_status`. Aplique a migration 007 antes de publicar essa versão; sem a coluna, o sistema bloqueia o acesso de forma segura até a migration ser executada.
+
+#### Primeira conta de gestão e vínculo de professores
+
+A migration `202612140007_single_school_staff_roles.sql` mantém uma estrutura de escola única. As contas existentes são preservadas como professores ativos; novas contas começam como professores pendentes e não acessam os dados até a aprovação da gestão. Crie e confirme a conta que administrará a escola, depois promova-a e ative-a no SQL Editor, trocando pelo e-mail real:
+
+```sql
+update public.profiles as profile
+set staff_role = 'gestao', staff_status = 'ativo'
+from auth.users as auth_user
+where auth_user.id = profile.id
+  and lower(auth_user.email) = lower('EMAIL_DA_GESTAO');
+```
+
+A migration `202612140008_school_staff_management.sql` adiciona os RPCs protegidos usados pela tela **Gestão da escola** para listar contas e vincular professores. A migration `202612140009_management_only_teacher_catalog.sql` restringe a escrita no catálogo de professores à gestão. A migration `202612140010_teacher_own_classes_and_catalog_visibility.sql` limita professores a consultar o próprio cadastro e garante que novas turmas fiquem vinculadas à conta do professor que as criou; a gestão continua podendo selecionar qualquer professor. Se a 008 já foi aplicada, execute as migrations 009 e 010, nessa ordem. O portal do aluno, os códigos de acesso e o armazenamento de arquivos ainda não foram implementados.
 
 ## Deploy
 

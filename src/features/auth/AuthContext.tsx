@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { User } from '@supabase/supabase-js'
 
-type AuthContextValue = { user: User; signOut: () => Promise<void> }
+export type StaffRole = 'gestao' | 'professor'
+type AuthContextValue = { user: User; staffRole: StaffRole; signOut: () => Promise<void> }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export const AuthProvider = AuthContext.Provider

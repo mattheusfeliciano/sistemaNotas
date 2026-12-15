@@ -80,6 +80,12 @@ export async function loadWorkspace(): Promise<AppData> {
   return { classes: groups, courses: coursesResult.data, teachers: teachersResult.data, passingGrade: Number(profileResult.data.passing_grade), demo: false, schemaVersion: 6 }
 }
 
+export async function loadCurrentTeacher(): Promise<{ id: string; name: string } | null> {
+  const { data, error } = await client().from('teachers').select('id, name').limit(1).maybeSingle()
+  if (error) throw error
+  return data
+}
+
 function scoreRow(classId: string, studentId: string, moduleId: string, scores: Scores) {
   return {
     class_id: classId,
@@ -111,17 +117,25 @@ export async function persistWorkspaceDiff(previous: AppData, next: AppData, own
 
   for (const table of ['courses', 'teachers'] as const) {
     const before = new Map(previous[table].map((item) => [item.id, item]))
-    for (const item of next[table]) if (!before.has(item.id) || before.get(item.id)?.name !== item.name) {
-      const { error } = await db.from(table).upsert({ id: item.id, owner_id: ownerId, name: item.name })
-      if (error) throw error
+    for (const item of next[table]) {
+      const old = before.get(item.id)
+      if (!old || old.name !== item.name) {
+        const result = old
+          ? await db.from(table).update({ name: item.name }).eq('id', item.id)
+          : await db.from(table).insert({ id: item.id, owner_id: ownerId, name: item.name })
+        if (result.error) throw result.error
+      }
     }
   }
 
   for (const [id, group] of afterClasses) {
     const old = beforeClasses.get(id)
     if (!old || old.name !== group.name || old.course !== group.course || old.courseId !== group.courseId || old.teacherId !== group.teacherId || old.weeklyLessons !== group.weeklyLessons || JSON.stringify(old.weekdays) !== JSON.stringify(group.weekdays) || old.startDate !== group.startDate || old.startTime !== group.startTime || old.endTime !== group.endTime) {
-      const { error } = await db.from('classes').upsert({ id, owner_id: ownerId, name: group.name, course: group.course, course_id: group.courseId ?? null, teacher_id: group.teacherId ?? null, weekly_lessons: group.weeklyLessons, weekday_1: numberByWeekday[group.weekdays[0]] ?? null, weekday_2: numberByWeekday[group.weekdays[1]] ?? null, start_date: group.startDate ?? null, start_time: group.startTime ?? null, end_time: group.endTime ?? null })
-      if (error) throw error
+      const values = { name: group.name, course: group.course, course_id: group.courseId ?? null, teacher_id: group.teacherId ?? null, weekly_lessons: group.weeklyLessons, weekday_1: numberByWeekday[group.weekdays[0]] ?? null, weekday_2: numberByWeekday[group.weekdays[1]] ?? null, start_date: group.startDate ?? null, start_time: group.startTime ?? null, end_time: group.endTime ?? null }
+      const result = old
+        ? await db.from('classes').update(values).eq('id', id)
+        : await db.from('classes').insert({ id, owner_id: ownerId, ...values })
+      if (result.error) throw result.error
     }
   }
   for (const [id, student] of afterStudents) {
@@ -147,8 +161,9 @@ export async function persistWorkspaceDiff(previous: AppData, next: AppData, own
     if (error) throw error
   }
   for (const id of beforeClasses.keys()) if (!afterClasses.has(id)) {
-    const { error } = await db.from('classes').delete().eq('id', id).eq('owner_id', ownerId)
+    const { data, error } = await db.from('classes').delete().eq('id', id).select('id')
     if (error) throw error
+    if (!data.length) throw new Error('Acesso negado ou turma não encontrada.')
   }
 
   for (const group of next.classes) {
@@ -168,8 +183,9 @@ export async function persistWorkspaceDiff(previous: AppData, next: AppData, own
     const before = new Map(previous[table].map((item) => [item.id, item]))
     const after = new Map(next[table].map((item) => [item.id, item]))
     for (const id of before.keys()) if (!after.has(id)) {
-      const { error } = await db.from(table).delete().eq('id', id).eq('owner_id', ownerId)
+      const { data, error } = await db.from(table).delete().eq('id', id).select('id')
       if (error) throw error
+      if (!data.length) throw new Error('Acesso negado ou item não encontrado.')
     }
   }
 
