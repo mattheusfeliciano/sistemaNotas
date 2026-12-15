@@ -1,19 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, BookOpen, ExternalLink, GraduationCap, LockKeyhole, Search } from 'lucide-react'
+import { ArrowLeft, GraduationCap, LockKeyhole, Search } from 'lucide-react'
 import LoadingSpinner from '../../../components/feedback/LoadingSpinner'
 import { useLocale } from '../../../contexts/LocaleContext'
-import type { Scores } from '../../../types'
-import { courseAverage, moduleAverage } from '../../../utils/grades'
 import { consultStudentPortal } from '../services/studentPortalService'
 import type { StudentPortalData } from '../services/studentPortalService'
-
-function gradeText(value: number | null, locale: string) {
-  return value === null ? '—' : value.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 })
-}
+import StudentPortalEnrollmentCard from './StudentPortalEnrollmentCard'
 
 export default function StudentPortal({ onBack }: { onBack: () => void }) {
-  const { t, locale } = useLocale()
+  const { t } = useLocale()
   const [result, setResult] = useState<StudentPortalData | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -57,20 +52,9 @@ export default function StudentPortal({ onBack }: { onBack: () => void }) {
       </form>
       <p className="auth-footnote"><LockKeyhole size={14} /> {t('Seus dados são privados. Após várias tentativas, o acesso fica temporariamente bloqueado.')}</p>
     </> : <>
-      <div className="student-portal-result-heading"><div><p className="auth-eyebrow">{t('PORTAL DO ALUNO')}</p><h1>{t('Olá')}, {result.studentName}</h1></div><button className="button button-light" type="button" onClick={clearResult}>{t('Sair da consulta')}</button></div>
-      {result.enrollments.length === 0 ? <div className="empty-state"><BookOpen size={24} /><p>{t('Não há turmas vinculadas a este acesso.')}</p></div> : result.enrollments.map((enrollment, enrollmentIndex) => {
-        const modules = enrollment.modules
-        const scores = Object.fromEntries(modules.map((module) => [module.id, module.scores])) as Record<string, Scores>
-        const average = courseAverage({ scores }, modules)
-        return <section className="student-portal-enrollment" key={`${enrollment.className}-${enrollmentIndex}`}>
-          <header><div><h2>{enrollment.className}</h2><p>{enrollment.course}{enrollment.status === 'encerrado' ? ` · ${t('Matrícula encerrada')}` : ''}</p></div><div><small>{t('Média geral')}</small><strong>{gradeText(average, locale)}</strong></div></header>
-          <div className="student-portal-module-list">{modules.length === 0 ? <p className="form-description">{t('Esta turma ainda não possui módulos.')}</p> : modules.map((module) => {
-            const grade = moduleAverage(module.model, module.scores)
-            const parts = [module.scores.prova !== undefined ? `${t('Prova')}: ${gradeText(module.scores.prova, locale)}` : '', ...module.scores.trabalhos.map((score, index) => score === undefined ? '' : `${t('Trabalho')} ${index + 1}: ${gradeText(score, locale)}`), module.scores.projeto !== undefined ? `${t('Projeto')}: ${gradeText(module.scores.projeto, locale)}` : '', module.scores.teorica !== undefined ? `${t('Teórica')}: ${gradeText(module.scores.teorica, locale)}` : '', module.scores.pratica !== undefined ? `${t('Prática')}: ${gradeText(module.scores.pratica, locale)}` : '', module.scores.notaUnica !== undefined ? `${t('Nota')}: ${gradeText(module.scores.notaUnica, locale)}` : ''].filter(Boolean)
-            return <article className="student-portal-module" key={module.id}><div className="student-portal-module-heading"><div><h3>{module.name}</h3><small>{t(module.status === 'concluido' ? 'Concluído' : 'Em andamento')}</small></div><strong>{gradeText(grade, locale)}</strong></div>{parts.length > 0 && <p>{parts.join(' · ')}</p>}{module.scores.word !== undefined || module.scores.excel !== undefined || module.scores.powerpoint !== undefined ? <p>Word: {gradeText(module.scores.word ?? null, locale)} · Excel: {gradeText(module.scores.excel ?? null, locale)} · PowerPoint: {gradeText(module.scores.powerpoint ?? null, locale)}</p> : null}{Boolean(module.materials?.length) && <ul>{module.materials?.map((material) => <li key={material.id}><a href={material.driveUrl} target="_blank" rel="noopener noreferrer">{material.title} <ExternalLink size={14} /></a></li>)}</ul>}</article>
-          })}</div>
-        </section>
-      })}
+      <div className="student-portal-result-heading"><div><p className="auth-eyebrow">{t('PORTAL DO ALUNO')}</p><h1>{t('Olá')}, {result.studentName}</h1><p className="student-portal-welcome-copy">{t('Confira suas turmas, notas e materiais em um só lugar.')}</p></div><button className="button button-light" type="button" onClick={clearResult}>{t('Sair da consulta')}</button></div>
+      <div className="student-portal-summary"><article><span>{t('Cursos ativos')}</span><strong>{result.enrollments.filter((enrollment) => enrollment.status === 'ativo').length}</strong></article><article><span>{t('Materiais disponíveis')}</span><strong>{result.enrollments.reduce((total, enrollment) => total + enrollment.modules.reduce((count, module) => count + (module.materials?.length ?? 0), 0), 0)}</strong></article></div>
+      {result.enrollments.length === 0 ? <div className="empty-state"><GraduationCap size={24} /><p>{t('Não há turmas vinculadas a este acesso.')}</p></div> : result.enrollments.map((enrollment, enrollmentIndex) => <StudentPortalEnrollmentCard key={`${enrollment.className}-${enrollmentIndex}`} enrollment={enrollment} />)}
       <p className="auth-footnote"><LockKeyhole size={14} /> {t('Por segurança, feche esta tela em um dispositivo compartilhado.')}</p>
     </>}
     <button className="student-portal-back" type="button" onClick={() => { clearResult(); onBack() }}><ArrowLeft size={15} />{t('Voltar para a área da equipe')}</button>

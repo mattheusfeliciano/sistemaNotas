@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit:** `4ec701c` — `feat: aprimora painel e experiência mobile`
+**Último commit:** `0f07962` — `docs: registra commit de melhorias do Ponto`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140013_student_portal_access.sql` (migrations 011–013 recém-confirmadas)
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -61,6 +61,10 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 ## Etapa atual
 
+Em 15/12/2026: o portal do aluno foi reorganizado para separar materiais do professor e notas por turma/módulo, com contagem de materiais, médias e estados vazios responsivos. Os materiais já eram retornados para todas as matrículas do perfil; nenhuma mudança de banco foi necessária para isso. Professores agora podem, ao alterar a data de uma aula futura, escolher uma ou mais aulas coincidentes em outras turmas associadas ao mesmo professor. O reagendamento em grupo é atômico por uma RPC com RLS e validação no banco para mesmo professor, mesma data original, frequência ausente, acesso às turmas e conflitos de calendário. Migration pendente para aplicação manual: `202612140014_atomic_teacher_lesson_reschedule.sql`, após 013. O profile modal pelo diretório geral de alunos também segue neste conjunto de alterações locais.
+
+Validação atual: `npm run build` e `git diff --check` passaram. Build em 604,45 kB no bundle principal, com aviso conhecido do Vite para chunks acima de 500 kB. A migration 014 não foi aplicada remotamente; a operação do RPC depende de sua aplicação no Supabase.
+
 Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário confirmou migrations 011–013, configuração do segredo e deploy da função. A chamada remota com código/PIN fictícios retornou `401` com a mensagem genérica esperada para credencial inválida, sem dados pessoais; isso confirma execução do endpoint e acesso ao RPC. Próxima etapa: emitir credencial de teste pela gestão e validar consulta, escopo, materiais e revogação pela interface, sem compartilhar código/PIN.
 
 No commit `4ec701c` foram incluídos a seção geral de alunos (busca por nome/turma/curso, notas por módulo e percentuais de frequência por matrícula), spinner compartilhado, instalação/atualização PWA e navegação inferior mobile. Não exigem migration; a seção usa somente dados de turmas já filtradas por RLS.
@@ -70,6 +74,8 @@ Também foi criado um spinner compartilhado com animação de livrinho e brilhos
 Nesta etapa, o frontend foi preparado como PWA instalável no iPhone: manifest, ícone, metadados de app web, service worker com cache restrito a arquivos estáticos locais e verificação de versão ao abrir/retornar ao app. Uma atualização fica aguardando confirmação do usuário antes de ativar e recarregar. Foi adicionado aviso de instalação no iPhone e ajustes mobile com `viewport-fit=cover`, unidades dinâmicas de altura e áreas seguras do iOS. Nenhuma resposta do Supabase é cacheada; o sistema ainda exige conexão para consultar e salvar informações. Não há migration nem mudança no banco. O usuário precisará publicar esta versão no Cloudflare Pages para instalar no iPhone pelo domínio HTTPS.
 
 Na etapa seguinte, foi adicionada navegação inferior fixa no mobile com Turmas, Alunos, Frequência, Materiais e Configurações; a sidebar e as abas de desktop foram mantidas. Em celular, as abas internas da turma ficam na barra inferior para reduzir duplicidade. Frequência/Materiais abrem a turma já selecionada ou a primeira turma visível para a conta; nenhuma nova permissão foi concedida e a consulta continua limitada pelo escopo de `data.classes` carregado sob RLS. Não há migration. A validação de build está registrada abaixo.
+
+Na tela geral de Alunos, tocar no nome ou avatar abre o perfil da matrícula correspondente ao resultado selecionado, usando o modal de perfil existente e mantendo o escopo RLS da turma. Não exige migration; alteração local ainda não commitada.
 
 ## Validação registrada
 
@@ -91,6 +97,7 @@ Na etapa seguinte, foi adicionada navegação inferior fixa no mobile com Turmas
 - Spinner visual: `npm run build` e `git diff --check` passaram. Bundle principal em 592,71 kB; permanece o aviso do Vite acima de 500 kB. Não houve nova dependência nem migration.
 - PWA/mobile iPhone: `npm run build` e `git diff --check` passaram. Artefatos PWA estão presentes em `dist`; o bundle principal ficou em 595,71 kB e mantém o aviso existente do Vite acima de 500 kB. Fluxo de instalação foi conferido contra as instruções atuais da Apple, mas não foi possível executar no iPhone neste ambiente. Sem migration. Publicação HTTPS necessária para registrar o service worker e instalar.
 - Navegação mobile: `npm run build` e `git diff --check` passaram; bundle principal 597,86 kB com aviso Vite acima de 500 kB. Menu inferior de cinco itens em telas até 740 px, safe area, avisos/toasts elevados para não ficarem atrás da barra, opções contextuais para frequência/materiais; desktop mantém a sidebar. Dados seguem sob escopo RLS já aplicado, sem migration.
+- Perfil pelo diretório geral de alunos: `npm run build` e `git diff --check` passaram; bundle principal 598,15 kB e segue com o aviso Vite acima de 500 kB. O clique seleciona a matrícula/turma correspondente, abre o perfil já existente e mantém permissões de Gestão/Professor. Sem migration.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto

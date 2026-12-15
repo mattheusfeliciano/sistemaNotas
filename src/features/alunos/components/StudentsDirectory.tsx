@@ -57,7 +57,7 @@ function moduleScoreDetails(module: Module, scores: Scores, locale: string, t: (
   ].filter(Boolean)
 }
 
-export default function StudentsDirectory({ classes }: { classes: ClassGroup[] }) {
+export default function StudentsDirectory({ classes, onOpenStudent }: { classes: ClassGroup[]; onOpenStudent: (classId: string, studentId: string) => void }) {
   const { t, locale } = useLocale()
   const [query, setQuery] = useState('')
   const enrollments = useMemo(() => classes.flatMap((group) => group.students.map((student) => ({ student, group, ...attendanceSummary(group, student) } satisfies EnrollmentSummary)))
@@ -74,7 +74,7 @@ export default function StudentsDirectory({ classes }: { classes: ClassGroup[] }
     {filtered.length === 0 ? <div className="empty-state students-directory-empty"><Users size={24} /><p>{enrollments.length ? t('Nenhum aluno encontrado para esta pesquisa.') : t('Ainda não há alunos nas suas turmas.')}</p></div> : <div className="students-directory-grid">{filtered.map(({ student, group, present, absent, recorded, presenceRate, absenceRate }) => {
       const overallAverage = courseAverage(student, group.modules)
       return <article className="directory-student-card" key={`${group.id}:${student.id}`}>
-        <header className="directory-student-heading"><div><span className="directory-student-avatar">{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><div><h2>{student.name}</h2><p>{group.name} · {group.course}</p></div></div><span className={`directory-enrollment-status ${student.enrollmentStatus === 'encerrado' ? 'ended' : ''}`}>{t(student.enrollmentStatus === 'encerrado' ? 'Encerrada' : 'Ativa')}</span></header>
+        <header className="directory-student-heading"><button type="button" className="directory-student-open" aria-label={`${t('Abrir informações do aluno')} ${student.name} · ${group.name}`} onClick={() => onOpenStudent(group.id, student.id)}><span className="directory-student-avatar">{student.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><div><h2>{student.name}</h2><p>{group.name} · {group.course}</p></div></button><span className={`directory-enrollment-status ${student.enrollmentStatus === 'encerrado' ? 'ended' : ''}`}>{t(student.enrollmentStatus === 'encerrado' ? 'Encerrada' : 'Ativa')}</span></header>
         <div className="directory-student-metrics"><div><span>{t('Média geral')}</span><strong>{gradeText(overallAverage, locale)}</strong></div><div><span>{t('Presenças')}</span><strong>{present} <small>· {rateText(presenceRate, locale)}</small></strong></div><div><span>{t('Faltas')}</span><strong>{absent} <small>· {rateText(absenceRate, locale)}</small></strong></div><div><span>{t('Chamadas registradas')}</span><strong>{recorded}</strong></div></div>
         {recorded === 0 && <p className="directory-attendance-empty">{t('Ainda não há frequência lançada para esta matrícula.')}</p>}
         <details className="directory-grades"><summary><BookOpen size={15} />{t('Notas por módulo')}<span>{group.modules.length}</span></summary>{group.modules.length === 0 ? <p className="form-description">{t('Esta turma ainda não possui módulos.')}</p> : <div className="directory-module-list">{group.modules.map((module) => {

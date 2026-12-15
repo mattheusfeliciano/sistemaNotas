@@ -47,3 +47,48 @@ body,.app-shell,.main-area{min-height:100vh;min-height:100dvh}
 @media(max-width:740px){.sidebar{padding-top:calc(12px + env(safe-area-inset-top))}.topbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}.content{padding-bottom:calc(24px + env(safe-area-inset-bottom))}.pwa-notice{gap:8px;padding:11px}.pwa-notice .button{padding:9px 10px;font-size:10px}}
 .mobile-bottom-nav{display:none}
 @media(max-width:740px){.sidebar>.nav-link{display:none!important}.sidebar>.side-current,.sidebar>.side-label,.sidebar-bottom{display:none!important}.mobile-bottom-nav{position:fixed;z-index:30;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px max(6px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));border-top:1px solid #e5e0d4;background:#fffdf7f5;backdrop-filter:blur(14px)}.mobile-bottom-nav.is-hidden{display:none}.mobile-nav-item{display:flex;min-width:0;min-height:48px;align-items:center;justify-content:center;flex-direction:column;gap:4px;border:0;border-radius:9px;background:transparent;color:#777369;padding:3px 1px}.mobile-nav-item svg{width:19px;height:19px;stroke-width:1.9}.mobile-nav-item span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;font-weight:700;line-height:1.2}.mobile-nav-item.active{background:#fff0b5;color:#171717}.class-view .toolbar .tabs{display:none}.content{padding-bottom:calc(88px + env(safe-area-inset-bottom))}.toast{right:12px;bottom:calc(76px + env(safe-area-inset-bottom));left:12px;justify-content:center}.pwa-notice{bottom:calc(72px + env(safe-area-inset-bottom))}}
+.directory-student-open{display:flex;flex:1;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}.directory-student-open:hover h2{text-decoration:underline;text-underline-offset:3px}.directory-student-open:focus-visible{border-radius:6px}
+.student-portal-welcome-copy{margin:7px 0 0;color:#777369;font-size:12px;line-height:1.5}
+.student-portal-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.student-portal-summary article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;border:1px solid #e9e5da;border-radius:9px;background:#fffdf7}
+.student-portal-summary article span{color:#777369;font-size:11px;font-weight:600}
+.student-portal-summary article strong{font:600 22px 'Space Grotesk',sans-serif}
+.student-portal-enrollment{overflow:hidden;padding:0;border-color:#e3dfd5;box-shadow:0 3px 12px #1717170a}
+.student-portal-course-header{display:grid!important;grid-template-columns:42px minmax(0,1fr) auto auto;align-items:center;gap:12px!important;padding:16px!important;border:0!important;border-bottom:1px solid #e9e5da!important;background:#fff7dd}
+.student-portal-course-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:#ffe69b;color:#5f4a12}
+.student-portal-course-title{min-width:0;text-align:left}
+.student-portal-course-title>span{color:#827755;font-size:8px;font-weight:800;letter-spacing:1.1px}
+.student-portal-course-title h2{margin:3px 0 0!important;font:600 18px 'Space Grotesk',sans-serif!important}
+.student-portal-course-title p{margin:3px 0 0!important;color:#6f6b61;font-size:11px!important}
+.student-portal-status{padding:5px 9px;border-radius:20px;background:#e1f0d3;color:#4c732e;font-size:9px;font-weight:700}
+.student-portal-status.ended{background:#eceae4;color:#777369}
+.student-portal-average{display:flex!important;align-items:baseline;gap:4px;text-align:right!important}
+.student-portal-average small{align-self:center;color:#777369;font-size:9px}
+.student-portal-average strong{font:600 22px 'Space Grotesk',sans-serif!important}
+.student-portal-average>span{color:#777369;font-size:10px}
+.student-portal-materials,.student-portal-grades{padding:16px}
+.student-portal-materials{border-bottom:1px solid #eeeae0;background:#fff}
+.student-portal-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.student-portal-section-heading h3{margin:0;font:600 14px 'Space Grotesk',sans-serif}
+.student-portal-section-heading p{margin:4px 0 0;color:#777369;font-size:10px;line-height:1.45}
+.student-portal-count{display:inline-flex;flex:none;align-items:center;gap:5px;padding:5px 8px;border-radius:20px;background:#f4f1e8;color:#6f6b61;font-size:10px;font-weight:700}
+.student-portal-material-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+.student-portal-material-group{min-width:0;padding:11px;border:1px solid #ece8de;border-radius:8px;background:#fbfaf6}
+.student-portal-material-group h4{margin:0 0 8px;font-size:11px;overflow-wrap:anywhere}
+.student-portal-material-group ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.student-portal-material-link{display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:42px;padding:9px 10px;border:1px solid #e8e4da;border-radius:6px;background:#fff;color:#343d54;font-size:11px;font-weight:600;text-decoration:none}
+.student-portal-material-link span{min-width:0;overflow-wrap:anywhere}
+.student-portal-material-link svg{flex:none;color:#82723f}
+.student-portal-material-link:hover{border-color:#d8bd64;background:#fff9e9}
+.student-portal-no-materials,.student-portal-no-modules{display:flex;align-items:center;gap:8px;margin:0;padding:11px;border:1px dashed #dfdbd0;border-radius:7px;color:#777369;font-size:11px;line-height:1.5}
+.student-portal-no-materials svg{flex:none;color:#a28a46}
+.student-portal-module-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.student-portal-module{border:1px solid #ece8de;background:#fbfaf6}
+.student-portal-module-heading h4{margin:0;font-size:12px;overflow-wrap:anywhere}
+.student-portal-module-heading>div{min-width:0}
+.reschedule-other-classes{display:grid;gap:7px;width:100%;padding:11px;border:1px solid #e9e5da;border-radius:8px;background:#fffdf7}
+.reschedule-other-classes>p{margin:0;color:#777369;font-size:10px;line-height:1.45}
+.reschedule-other-classes label{display:flex;align-items:center;gap:8px;min-height:38px;padding:7px 9px;border:1px solid #ece8de;border-radius:6px;background:#fff;font-size:11px;line-height:1.4}
+.reschedule-other-classes input{width:17px;height:17px;flex:none;accent-color:#171717}
+.reschedule-other-classes label:has(input:disabled){color:#918d83;background:#f7f5ef}
+@media(max-width:600px){.student-portal-summary{gap:7px}.student-portal-summary article{padding:10px}.student-portal-summary article span{font-size:9px}.student-portal-course-header{grid-template-columns:36px minmax(0,1fr) auto!important;gap:9px!important;padding:12px!important}.student-portal-course-icon{width:36px;height:36px}.student-portal-course-title h2{font-size:15px!important}.student-portal-course-title p{font-size:10px!important}.student-portal-status{font-size:8px;padding:4px 7px}.student-portal-average{grid-column:2/4;justify-self:start}.student-portal-average strong{font-size:19px!important}.student-portal-materials,.student-portal-grades{padding:12px}.student-portal-material-groups,.student-portal-module-list{grid-template-columns:1fr}}
