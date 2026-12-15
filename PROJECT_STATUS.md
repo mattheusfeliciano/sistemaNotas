@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit:** `3889f69` — `feat: cria portal privado de consulta do aluno`
+**Último commit:** `4ec701c` — `feat: aprimora painel e experiência mobile`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140013_student_portal_access.sql` (migrations 011–013 recém-confirmadas)
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -63,7 +63,7 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário confirmou migrations 011–013, configuração do segredo e deploy da função. A chamada remota com código/PIN fictícios retornou `401` com a mensagem genérica esperada para credencial inválida, sem dados pessoais; isso confirma execução do endpoint e acesso ao RPC. Próxima etapa: emitir credencial de teste pela gestão e validar consulta, escopo, materiais e revogação pela interface, sem compartilhar código/PIN.
 
-Nesta tarefa foi adicionada a seção geral de alunos, com busca por nome/turma/curso, notas por matrícula e percentuais calculados apenas sobre chamadas já registradas até hoje. Não exige migration; usa os dados já filtrados pelas políticas RLS. Alterações locais ainda não commitadas.
+No commit `4ec701c` foram incluídos a seção geral de alunos (busca por nome/turma/curso, notas por módulo e percentuais de frequência por matrícula), spinner compartilhado, instalação/atualização PWA e navegação inferior mobile. Não exigem migration; a seção usa somente dados de turmas já filtradas por RLS.
 
 Também foi criado um spinner compartilhado com animação de livrinho e brilhos para estados de carregamento de tela, botões, formulários, salvamento de notas, consulta de equipe e diálogos. A animação respeita `prefers-reduced-motion`.
 
