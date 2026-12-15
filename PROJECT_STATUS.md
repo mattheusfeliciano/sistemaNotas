@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit:** `fd98b1a` — `docs: atualiza retomada após sincronização`
+**Último commit:** `ce8677a` — `security: protege CSV e reduz carga inicial`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140013_student_portal_access.sql` (migrations 011–013 recém-confirmadas)
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
