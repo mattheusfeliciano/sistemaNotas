@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit anterior à etapa atual:** `4090304` — `docs: atualiza roteiro de documentos e materiais`
+**Último commit:** `3889f69` — `feat: cria portal privado de consulta do aluno`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140010_teacher_own_classes_and_catalog_visibility.sql`
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -60,9 +60,9 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 - A Edge Function `supabase/functions/student-portal/index.ts` exige deploy manual via Supabase CLI e o segredo `PORTAL_RATE_LIMIT_SECRET`; ainda não foi implantada no projeto remoto.
 - O portal retorna apenas notas e materiais das matrículas vinculadas ao perfil validado. PDFs privados continuam restritos à equipe.
 
-## Alterações locais na etapa atual
+## Etapa atual
 
-As etapas de cadastro permanente/matrícula e documentos/materiais foram commitadas (`ac8f3d2`, `eecc1eb` e documentação em `4090304`). O portal foi implementado localmente; migration 013 e publicação da função estão pendentes. Esta etapa será commitada após validação local. O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar.
+Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar. Próximo passo depende de aplicar as migrations 011–013 e publicar/testar a Edge Function no projeto Supabase.
 
 ## Validação registrada
 
@@ -77,6 +77,7 @@ As etapas de cadastro permanente/matrícula e documentos/materiais foram commita
 - Documentos e certificados: bucket privado (10 MB/PDF), permissões de gestão/professor e links de materiais por módulo via Drive. Migration 012 não foi aplicada remotamente.
 - Build de produção da etapa 012 passou (`tsc -b && vite build`); o bundle principal (573,64 kB) gera o aviso conhecido do Vite sobre divisão de chunks acima de 500 kB.
 - Portal: build do frontend e `git diff --check` passaram; falta simular com Supabase e implantar a migration/função. A função Deno não é coberta pelo build Vite, e Supabase CLI/Deno não estão disponíveis neste ambiente.
+- Commit `3889f69`: portal por código/PIN, emissão/revogação, consulta individual, migrations e documentação. Build passou; o bundle principal ficou em 585,60 kB (aviso do Vite acima de 500 kB). Nenhuma migration foi aplicada no Supabase nesta etapa.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto
