@@ -253,6 +253,18 @@ const translations: Record<string, string> = Object.fromEntries([
   ['Use notas entre 0 e 10, com até duas casas decimais.', 'Enter grades from 0 to 10, with up to two decimal places.'],
   ['Crie um arquivo .env.local na raiz, usando a URL do projeto e a chave publicável do Supabase. Depois, aplique as migrations em supabase/migrations.', 'Create a .env.local file in the project root with your Supabase project URL and publishable key. Then apply the migrations in supabase/migrations.'],
   ['Aluno', 'Student'],
+  ['Cadastro permanente', 'Permanent student record'],
+  ['Cadastrar novo aluno', 'Register a new student'],
+  ['Matrícula', 'Enrollment'],
+  ['Matrícula encerrada', 'Enrollment ended'],
+  ['Encerrada', 'Ended'],
+  ['Encerrar matrícula', 'End enrollment'],
+  ['Histórico preservado.', 'History preserved.'],
+  ['Matrícula encerrada. Histórico preservado.', 'Enrollment ended. History preserved.'],
+  ['Este cadastro de aluno não está disponível. Atualize a página e tente novamente.', 'This student record is unavailable. Refresh the page and try again.'],
+  ['Este aluno já está matriculado nesta turma.', 'This student is already enrolled in this class.'],
+  ['Encerrar matrícula?', 'End enrollment?'],
+  ['Cadastrar aluno', 'Register student'],
   ['de', 'of'],
   ['aula semanal', 'class per week'],
   ['aulas semanais', 'classes per week'],
@@ -319,7 +331,7 @@ const translations: Record<string, string> = Object.fromEntries([
   ['Nome do professor', 'Teacher name'],
   ['Suas turmas', 'Your classes'],
   ['A conexão do Supabase não está configurada neste deploy. Confira as variáveis VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.', 'Supabase is not configured for this deployment. Check the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY variables.'],
-  ['O banco ainda não tem todas as atualizações necessárias. No SQL Editor do Supabase, aplique as migrations pendentes em ordem: 202612100001_initial_schema.sql (em projetos novos), 202612140001_attendance_and_class_catalogs.sql, 202612140003_class_schedule.sql, 202612140004_course_lesson_calendar.sql e 202612140005_it_professional_grading.sql e 202612140006_office_component_modules.sql. Depois, recarregue esta página.', 'The database is missing required updates. In the Supabase SQL Editor, apply pending migrations in order: 202612100001_initial_schema.sql (for new projects), 202612140001_attendance_and_class_catalogs.sql, 202612140003_class_schedule.sql, 202612140004_course_lesson_calendar.sql, 202612140005_it_professional_grading.sql, and 202612140006_office_component_modules.sql. Then reload this page.'],
+  ['O banco ainda não tem todas as atualizações necessárias. No SQL Editor do Supabase, confira o README e aplique apenas as migrations pendentes, em ordem. Depois, recarregue esta página.', 'The database is missing required updates. In the Supabase SQL Editor, check the README and apply only the pending migrations in order. Then reload this page.'],
   ['Não foi possível alcançar o Supabase. Confira sua conexão com a internet e se o projeto Supabase está ativo.', 'Could not reach Supabase. Check your internet connection and whether the Supabase project is active.'],
   ['Excluir turma?', 'Delete class?'],
   ['Excluir aluno?', 'Delete student?'],
@@ -384,6 +396,8 @@ export function useLocale() {
 }
 
 function translateConfirmation(text: string) {
+  const enrollmentEnd = text.match(/^Encerrar a matrícula de (.+)\? As notas e a frequência serão preservadas no histórico\.$/)
+  if (enrollmentEnd) return `End the enrollment for ${enrollmentEnd[1]}? Grades and attendance will remain in the student's history.`
   const classDeletion = text.match(/^Excluir “(.+)”, os alunos, as notas e todos os registros de frequência\?$/)
   if (classDeletion) return `Delete “${classDeletion[1]}”, its students, grades, and all attendance records?`
   const moduleDeletion = text.match(/^Excluir “(.+)” e todas as notas registradas para este módulo\?$/)

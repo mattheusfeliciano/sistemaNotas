@@ -2,7 +2,7 @@
 
 **Última atualização:** 14/12/2026  
 **Branch:** `main`  
-**Último commit:** `7a64980` — `feat: organiza configuracoes e amplia recursos da turma`  
+**Último commit:** `1c47684` — `feat: organiza gestão escolar e equipe`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140010_teacher_own_classes_and_catalog_visibility.sql`
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -29,10 +29,12 @@ Ponto é um painel web para gestão de turmas, alunos, módulos, notas, frequên
 - Tela “Gestão da escola” integrada às configurações, com aprovação/bloqueio, alteração de papel e vínculo ao catálogo de professores.
 - Cadastro e remoção de professores restritos à gestão na interface e por política RLS (migration 009 aplicada).
 - Professor vê somente o próprio cadastro e é associado automaticamente à turma que cria; RLS valida a associação (migration 010 aplicada).
+- Cadastro permanente do aluno separado das matrículas por turma, com seleção de cadastro existente ao matricular novamente.
+- Encerramento de matrícula preserva notas e frequência; número de chamada pertence à matrícula.
 
 ## Etapa em andamento / último ponto
 
-O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O login/cadastro agora permite mostrar e ocultar a senha. Próxima etapa: planejar e implementar cadastro permanente de aluno separado das matrículas em turmas.
+O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O commit `1c47684` registra gestão escolar, controle de acesso e o botão para mostrar/ocultar senha. A separação de perfis permanentes e matrículas foi implementada; a migration 011 está pendente de aplicação manual.
 
 Continuam **não implementados**:
 
@@ -46,21 +48,18 @@ Conclusão de arquitetura já recomendada: o portal do aluno pode dispensar cont
 
 Continuar nesta ordem:
 
-1. Separar cadastro permanente do aluno da matrícula/vínculo com turma, preservando notas e frequência históricas.
-2. Definir campos mínimos do cadastro e quem pode ver/editar cada campo.
-3. Criar documentos/certificados em armazenamento privado e materiais por módulo.
-4. Implementar portal somente leitura de aluno com código individual aleatório e PIN, validação no servidor, rate limit e revogação.
-5. Só então ampliar com relatórios e auditoria, sem aplicar SQL remotamente.
+1. Aplicar a migration 011 no Supabase e conferir a conversão e o fluxo de rematrícula.
+2. Próxima implementação: documentos/certificados em armazenamento privado e materiais por módulo com links ou arquivos.
+3. Implementar portal somente leitura de aluno com código individual aleatório e PIN, validação no servidor, rate limit e revogação.
+4. Ampliar com relatórios e auditoria, sem aplicar SQL remotamente.
 
 Para arquivos: metadados de documentos/materiais em tabelas próprias; documentos pessoais em bucket privado; downloads por URL assinada de curta duração depois de validar permissão. Links do Drive são aceitáveis para material de aula, mas links “qualquer pessoa com o link” podem ser repassados e não devem guardar certificados ou documentos pessoais.
 
 ## Migrations e estado do Supabase
 
-- Migration mais recente antes desta etapa: `202612140006_office_component_modules.sql`.
-- Migration 007 foi confirmada como aplicada pelo usuário.
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
-- Não há migration pendente para a funcionalidade atual.
-- Não há migration de matrículas independentes, documentos, materiais ou acesso do aluno criada ainda.
+- Migration 011 `202612140011_student_profiles_and_enrollments.sql` está pendente de aplicação manual.
+- Não há migration de documentos, materiais ou acesso do aluno criada ainda.
 
 ## Alterações locais na última retomada
 
@@ -75,11 +74,12 @@ Além do último commit, há mudanças locais de data localizada (`DD/MM/AAAA` e
 - Nesta etapa: professor vê apenas seu próprio cadastro, não escolhe outros professores e tem o vínculo aplicado automaticamente ao criar turma. Migration 010 também protege leitura e gravação por RLS. `npm run build` e `git diff --check` passaram; bundle principal segue acima de 500 kB.
 - Correção do aviso de vínculo: ao abrir criação/edição de turma, busca o registro novamente via Supabase RLS; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
 - Olho de senha aplicado no login/cadastro; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
+- Perfis permanentes, matrícula reutilizável e encerramento sem apagar notas/frequência implementados. `npm run build` e `git diff --check` passaram; migration 011 ainda não foi aplicada ou validada no Supabase remoto.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto
 
 - A autorização antiga é baseada no dono da turma e revoga acesso `anon`. A migration 007 introduz gestão/professor para uma única escola; secretaria não está no escopo atual.
-- `students` atualmente tem poucos campos e está vinculada diretamente à turma; documentos e histórico institucional pedem modelagem adicional.
+- Dados permanentes ficam em `student_profiles`; `students` continua representando matrícula por turma para preservar compatibilidade com notas e frequência legadas.
 - Alunos podem ser menores de idade. Minimização, acesso restrito, retenção e informação de privacidade devem fazer parte do desenho.
 - Plano gratuito do Supabase tem cota pequena de armazenamento e não oferece backup automático do banco; confirme os valores atuais antes de decisões de produção.

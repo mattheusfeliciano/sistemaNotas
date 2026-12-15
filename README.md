@@ -79,6 +79,7 @@ O terminal informa o endereço local, geralmente `http://localhost:5173`.
    - [`202612140008_school_staff_management.sql`](supabase/migrations/202612140008_school_staff_management.sql)
    - [`202612140009_management_only_teacher_catalog.sql`](supabase/migrations/202612140009_management_only_teacher_catalog.sql)
    - [`202612140010_teacher_own_classes_and_catalog_visibility.sql`](supabase/migrations/202612140010_teacher_own_classes_and_catalog_visibility.sql)
+   - [`202612140011_student_profiles_and_enrollments.sql`](supabase/migrations/202612140011_student_profiles_and_enrollments.sql)
 3. Em um banco existente, não execute a migration inicial de novo. Confira o schema atual e aplique apenas as migrations ainda pendentes. Uma migration já executada não deve ser reaplicada.
 4. Ative o provedor **Email** em **Authentication → Sign In / Providers**.
 5. Configure **Authentication → URL Configuration** com o endereço local e os domínios publicados/preview usados no projeto.
@@ -100,6 +101,8 @@ where auth_user.id = profile.id
 ```
 
 A migration `202612140008_school_staff_management.sql` adiciona os RPCs protegidos usados pela tela **Gestão da escola** para listar contas e vincular professores. A migration `202612140009_management_only_teacher_catalog.sql` restringe a escrita no catálogo de professores à gestão. A migration `202612140010_teacher_own_classes_and_catalog_visibility.sql` limita professores a consultar o próprio cadastro e garante que novas turmas fiquem vinculadas à conta do professor que as criou; a gestão continua podendo selecionar qualquer professor. Se a 008 já foi aplicada, execute as migrations 009 e 010, nessa ordem. O portal do aluno, os códigos de acesso e o armazenamento de arquivos ainda não foram implementados.
+
+A migration `202612140011_student_profiles_and_enrollments.sql` separa o registro permanente do aluno da matrícula por turma e preserva cada cadastro atual durante a conversão. Cadastros legados são migrados um para um, sem unir alunos apenas por nomes iguais. A Gestão e os professores com acesso a uma matrícula podem consultar o perfil; o número de chamada permanece na matrícula. Encerrar uma matrícula preserva notas e frequência; para mover ou rematricular, selecione o cadastro existente ao adicionar o aluno. Em bancos que já aplicaram até a 010, aplique somente a 011.
 
 ## Deploy
 

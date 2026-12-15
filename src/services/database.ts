@@ -29,7 +29,7 @@ export async function loadWorkspace(): Promise<AppData> {
   const [profileResult, classesResult, studentsResult, modulesResult, gradesResult, coursesResult, teachersResult, sessionsResult, attendanceResult] = await Promise.all([
     db.from('profiles').select('passing_grade').single(),
     db.from('classes').select('id, name, course, course_id, teacher_id, weekly_lessons, weekday_1, weekday_2, start_time, end_time, start_date, created_at').order('created_at'),
-    db.from('students').select('id, class_id, name, call_number').order('name'),
+    db.from('students').select('id, class_id, student_profile_id, name, call_number, enrollment_status, ended_at').order('name'),
     db.from('modules').select('id, class_id, name, sort_order, status, model, office_component').order('sort_order'),
     db.from('module_grades').select('student_id, module_id, exam, work_1, work_2, work_3, project, theory, practice, single_grade, word_grade, excel_grade, powerpoint_grade'),
     db.from('courses').select('id, name').order('name'),
@@ -72,8 +72,11 @@ export async function loadWorkspace(): Promise<AppData> {
     modules: modulesResult.data.filter((module) => module.class_id === group.id).map((module) => ({ id: module.id, name: module.name, order: module.sort_order, status: module.status, model: module.model, officeComponent: module.office_component })),
     students: studentsResult.data.filter((student) => student.class_id === group.id).map((student) => ({
       id: student.id,
+      profileId: student.student_profile_id,
       name: student.name,
       callNumber: student.call_number ?? undefined,
+      enrollmentStatus: student.enrollment_status as 'ativo' | 'encerrado',
+      endedAt: student.ended_at ?? undefined,
       scores: Object.fromEntries(modulesResult.data.filter((module) => module.class_id === group.id).map((module) => [module.id, scoresByPair.get(`${student.id}:${module.id}`) ?? { trabalhos: [] }])),
     })),
   }))
@@ -138,10 +141,24 @@ export async function persistWorkspaceDiff(previous: AppData, next: AppData, own
       if (result.error) throw result.error
     }
   }
+  const beforeStudentProfiles = new Map([...beforeStudents.values()].map((student) => [student.profileId ?? student.id, student.name]))
+  const afterStudentProfiles = new Map([...afterStudents.values()].map((student) => [student.profileId ?? student.id, student.name]))
+  for (const [id, name] of afterStudentProfiles) {
+    const oldName = beforeStudentProfiles.get(id)
+    if (oldName === undefined) {
+      const { error } = await db.from('student_profiles').insert({ id, name, created_by: ownerId })
+      if (error) throw error
+    } else if (oldName !== name) {
+      const { error } = await db.from('student_profiles').update({ name }).eq('id', id)
+      if (error) throw error
+    }
+  }
   for (const [id, student] of afterStudents) {
     const old = beforeStudents.get(id)
-    if (!old || old.name !== student.name || old.callNumber !== student.callNumber || old.classId !== student.classId) {
-      const { error } = await db.from('students').upsert({ id, class_id: student.classId, name: student.name, call_number: student.callNumber || null })
+    const profileId = student.profileId ?? student.id
+    if (!old || old.name !== student.name || old.callNumber !== student.callNumber || old.classId !== student.classId || (old.profileId ?? old.id) !== profileId || old.enrollmentStatus !== student.enrollmentStatus || old.endedAt !== student.endedAt) {
+      const enrollmentStatus = student.enrollmentStatus ?? 'ativo'
+      const { error } = await db.from('students').upsert({ id, class_id: student.classId, student_profile_id: profileId, name: student.name, call_number: student.callNumber || null, enrollment_status: enrollmentStatus, ended_at: enrollmentStatus === 'encerrado' ? student.endedAt ?? new Date().toISOString().slice(0, 10) : null })
       if (error) throw error
     }
   }
