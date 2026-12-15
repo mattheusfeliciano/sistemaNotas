@@ -17,3 +17,12 @@
 
 /manifest.webmanifest
   Cache-Control: no-cache
+
+/favicon.ico
+  Cache-Control: no-cache
+
+/favicon.svg
+  Cache-Control: no-cache
+
+/favicon-32.png
+  Cache-Control: no-cache

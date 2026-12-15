@@ -81,6 +81,7 @@ Na tela geral de Alunos, tocar no nome ou avatar abre o perfil da matrícula cor
 
 ## Validação registrada
 
+- 15/12/2026: produção `https://notascrcursos.imperadorartgrafica.workers.dev/` conferida por HTTP. `/favicon.svg` retorna SVG válido (200); `/favicon.ico` retornava o fallback HTML da SPA (200 text/html), então o Worker publicado não tinha o arquivo ICO. Commit `f8727c7` (`fix: alinha favicon e erros do portal`) adiciona ICO/PNG 32 px derivados do mesmo SVG local, referencia os formatos no HTML com versão/cache sem retenção, preserva mensagens seguras da Edge Function e refina o mobile da autenticação/portal. `npm run build` e `git diff --check` passaram; sem migration. Próximo passo: conferir o novo deploy e reproduzir a ação autenticada do portal para identificar a mensagem específica do Supabase. Não foi possível abrir screenshot responsivo porque Firefox headless encerrou com falha.
 - 15/12/2026: commit `9384389` (`fix: ajusta experiência mobile e favicon`) reúne o refinamento responsivo mobile e o fallback PNG do favicon. `npm run build` e `git diff --check` passaram. Próximo passo: conferir o layout em aparelho físico e o favicon após o deploy; esta etapa teve revisão estática, sem aparelho disponível.
 - 15/12/2026: favicon de produção reforçado com fallback PNG (`public/ponto-icon.png`) junto ao SVG existente. `npm run build` e `git diff --check` passaram; confirmar carregamento após publicar no Cloudflare Pages, pois a falha relatada ocorre no ambiente remoto.
 

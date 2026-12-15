@@ -25,8 +25,8 @@ export default function StudentPortalCredentialManager({ profileId }: StudentPor
     try {
       if (pendingAction === 'issue') setCredential(await issueStudentPortalCredential(profileId))
       else await revokeStudentPortalCredential(profileId)
-    } catch {
-      setError(t('Não foi possível atualizar o acesso do aluno. Confira as migrations e tente novamente.'))
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? t(caughtError.message) : t('Não foi possível atualizar o acesso do aluno. Confira as migrations e tente novamente.'))
     } finally {
       setBusy(false)
       setPendingAction(null)

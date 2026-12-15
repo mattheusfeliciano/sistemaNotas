@@ -12,7 +12,16 @@ function client() {
 
 async function invoke<T>(body: Record<string, string>): Promise<T> {
   const { data, error } = await client().functions.invoke('student-portal', { body })
-  if (error) throw error
+  if (error) {
+    const context = 'context' in error ? error.context : null
+    if (context instanceof Response) {
+      const responseBody: unknown = await context.clone().json().catch(() => null)
+      if (responseBody && typeof responseBody === 'object' && 'error' in responseBody && typeof responseBody.error === 'string') {
+        throw new Error(responseBody.error.slice(0, 240))
+      }
+    }
+    throw new Error('Não foi possível conectar ao serviço do portal. Tente novamente.')
+  }
   if (!data || typeof data !== 'object') throw new Error('Resposta inválida.')
   if (typeof data.error === 'string') throw new Error(data.error)
   return data as T

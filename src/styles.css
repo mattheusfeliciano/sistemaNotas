@@ -149,3 +149,27 @@ body,.app-shell,.main-area{min-height:100vh;min-height:100dvh}
   .student-row{padding-right:9px;padding-left:9px}
   .attendance-student{padding-right:8px;padding-left:8px}
 }
+
+@media(max-width:740px){
+  .auth-screen{min-height:100svh;min-height:100dvh;align-items:start;padding:calc(20px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+  .auth-card{width:min(100%,520px);padding:22px 18px;border-radius:14px;box-shadow:3px 3px 0 #171717}
+  .auth-brand{margin-bottom:26px}
+  .auth-card h1{font-size:23px;line-height:1.2}
+  .student-portal-screen{align-items:start}
+  .student-portal-card{max-height:none;overflow:visible}
+  .student-portal-result-heading{gap:14px}
+  .student-portal-result-heading>div{min-width:0}
+  .student-portal-result-heading h1{overflow-wrap:anywhere}
+  .student-portal-credentials{min-width:0}
+  .student-portal-secret code{overflow-wrap:anywhere}
+  .toast{max-width:calc(100vw - 24px);line-height:1.4}
+}
+@media(max-width:390px){
+  .auth-screen{padding-right:12px;padding-left:12px}
+  .auth-card{padding:19px 15px}
+  .auth-form{gap:12px}
+  .auth-form input{min-height:44px}
+  .student-portal-summary{grid-template-columns:1fr 1fr}
+  .student-portal-summary article{align-items:flex-start;flex-direction:column;gap:4px}
+  .student-portal-result-heading .button{min-height:40px}
+}
