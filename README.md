@@ -87,6 +87,7 @@ O terminal informa o endereço local, geralmente `http://localhost:5173`.
    - [`202612140013_student_portal_access.sql`](supabase/migrations/202612140013_student_portal_access.sql)
    - [`202612140014_atomic_teacher_lesson_reschedule.sql`](supabase/migrations/202612140014_atomic_teacher_lesson_reschedule.sql)
    - [`202612150001_recalculate_rescheduled_lessons.sql`](supabase/migrations/202612150001_recalculate_rescheduled_lessons.sql)
+   - [`202612150002_cascade_rescheduled_lessons.sql`](supabase/migrations/202612150002_cascade_rescheduled_lessons.sql)
 3. Em um banco existente, não execute a migration inicial de novo. Confira o schema atual e aplique apenas as migrations ainda pendentes. Uma migration já executada não deve ser reaplicada.
 4. Ative o provedor **Email** em **Authentication → Sign In / Providers**.
 5. Configure **Authentication → URL Configuration** com o endereço local e os domínios publicados/preview usados no projeto.
@@ -116,6 +117,8 @@ A migration `202612140012_student_documents_and_module_materials.sql` cria um bu
 A migration `202612140013_student_portal_access.sql` adiciona credenciais individuais, hashes de PIN/código e contadores de tentativas. A tela pública não consulta tabelas diretamente: a Edge Function `student-portal` verifica a credencial e devolve somente notas, turmas e links dos materiais do perfil validado. A Gestão pode gerar/trocar e revogar o acesso pelo perfil do aluno; o código e o PIN são exibidos uma vez. Aplicar depois da 012.
 
 A migration `202612140014_atomic_teacher_lesson_reschedule.sql` cria o reagendamento atômico de aulas futuras do mesmo professor. A migration `202612150001_recalculate_rescheduled_lessons.sql` atualiza essa RPC para permitir uma data já ocupada: a aula sem frequência dessa turma é deslocada para a próxima data livre do dia recorrente e a numeração do calendário é recalculada. Aulas com frequência registrada permanecem protegidas. Aplicar 014 e depois 015, após a 013.
+
+A migration `202612150002_cascade_rescheduled_lessons.sql` cria a RPC `reschedule_teacher_lessons_cascade`. Ao adiar uma aula, ela reposiciona essa aula e todas as seguintes nos próximos dias configurados para a turma, pula feriados nacionais e recalcula a numeração e as ocorrências. O reagendamento é bloqueado se houver frequência registrada em qualquer aula a partir da selecionada. Aplicar depois da 015.
 
 #### Publicar o portal do aluno
 

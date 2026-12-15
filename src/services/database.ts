@@ -95,7 +95,7 @@ export async function loadCurrentTeacher(): Promise<{ id: string; name: string }
 
 export async function rescheduleTeacherLessons(sessionIds: string[], newDate: string): Promise<AppData> {
   const db = client()
-  const { error } = await db.rpc('reschedule_teacher_lessons', { p_session_ids: sessionIds, p_new_date: newDate })
+  const { error } = await db.rpc('reschedule_teacher_lessons_cascade', { p_session_ids: sessionIds, p_new_date: newDate })
   if (error) throw error
   return loadWorkspace()
 }

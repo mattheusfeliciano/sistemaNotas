@@ -2,51 +2,71 @@ import { describe, expect, it } from 'vitest'
 import type { AttendanceSession } from '../types'
 import { rescheduleLesson } from './schedule'
 
-const session = (id: string, date: string, weekday?: AttendanceSession['weekday'], attendance: AttendanceSession['attendance'] = {}): AttendanceSession => ({ id, date, weekday, attendance })
+const session = (id: string, date: string, lessonNumber: number, weekday?: AttendanceSession['weekday'], attendance: AttendanceSession['attendance'] = {}): AttendanceSession => ({ id, date, lessonNumber, weekday, attendance })
 
 describe('rescheduleLesson', () => {
-  it('moves an occupied lesson to its next free recurring date and renumbers the calendar', () => {
+  it('moves the selected lesson and all following lessons to the next configured weekdays', () => {
     const lessons = [
-      session('source', '2026-12-14', 'segunda'),
-      session('occupied', '2026-12-21', 'segunda'),
-      session('already-next', '2026-12-28', 'segunda'),
-      session('last', '2027-01-04', 'segunda'),
+      session('lesson-1', '2026-12-01', 1, 'terca'),
+      session('lesson-2', '2026-12-03', 2, 'quinta'),
+      session('lesson-3', '2026-12-08', 3, 'terca'),
+      session('lesson-4', '2026-12-10', 4, 'quinta'),
+      session('lesson-5', '2026-12-15', 5, 'terca'),
+      session('lesson-6', '2026-12-17', 6, 'quinta'),
+      session('lesson-7', '2026-12-22', 7, 'terca'),
+      session('lesson-8', '2026-12-24', 8, 'quinta'),
+      session('lesson-9', '2026-12-29', 9, 'terca'),
+      session('lesson-10', '2026-12-31', 10, 'quinta'),
+      session('lesson-11', '2027-01-05', 11, 'terca'),
+      session('lesson-12', '2027-01-07', 12, 'quinta'),
+      session('lesson-13', '2027-01-12', 13, 'terca'),
+      session('lesson-14', '2027-01-14', 14, 'quinta'),
     ]
 
-    const result = rescheduleLesson(lessons, 'source', '2026-12-21', ['segunda'])
+    const result = rescheduleLesson(lessons, 'lesson-10', '2027-01-07', ['terca', 'quinta'])
 
-    expect(result?.displacedSession).toEqual({ id: 'occupied', date: '2027-01-11' })
-    expect(result?.lessons.map(({ id, date, lessonNumber }) => [id, date, lessonNumber])).toEqual([
-      ['source', '2026-12-21', 1],
-      ['already-next', '2026-12-28', 2],
-      ['last', '2027-01-04', 3],
-      ['occupied', '2027-01-11', 4],
+    expect(result?.lessons.slice(9).map(({ id, date, lessonNumber }) => [id, date, lessonNumber])).toEqual([
+      ['lesson-10', '2027-01-07', 10],
+      ['lesson-11', '2027-01-12', 11],
+      ['lesson-12', '2027-01-14', 12],
+      ['lesson-13', '2027-01-19', 13],
+      ['lesson-14', '2027-01-21', 14],
+    ])
+    expect(result?.lessons.slice(0, 9).map(({ date }) => date)).toEqual(lessons.slice(0, 9).map(({ date }) => date))
+    expect(result?.shiftedSessions.map(({ id, date, lessonNumber }) => [id, date, lessonNumber])).toEqual([
+      ['lesson-10', '2027-01-07', 10],
+      ['lesson-11', '2027-01-12', 11],
+      ['lesson-12', '2027-01-14', 12],
+      ['lesson-13', '2027-01-19', 13],
+      ['lesson-14', '2027-01-21', 14],
     ])
   })
 
-  it('leaves the calendar unchanged when the occupied lesson already has attendance', () => {
-    const lessons = [session('source', '2026-12-14', 'segunda'), session('occupied', '2026-12-21', 'segunda', { student: 'presente' })]
+  it('skips a national holiday while continuing the weekday sequence', () => {
+    const lessons = [session('source', '2026-12-29', 1, 'terca'), session('next', '2027-01-08', 2, 'sexta')]
 
-    expect(rescheduleLesson(lessons, 'source', '2026-12-21', ['segunda'])).toBeUndefined()
-    expect(lessons.map(({ id, date }) => [id, date])).toEqual([['source', '2026-12-14'], ['occupied', '2026-12-21']])
+    const result = rescheduleLesson(lessons, 'source', '2026-12-31', ['sexta'])
+
+    expect(result?.lessons.map(({ date }) => date)).toEqual(['2026-12-31', '2027-01-08'])
+    expect(result?.lessons[1].holidayAdjusted).toBe(true)
   })
 
-  it('reschedules to a free date and recalculates lesson numbers without moving other dates', () => {
-    const lessons = [session('first', '2026-12-14'), session('source', '2026-12-21'), session('last', '2026-12-28')]
+  it('does not reschedule if the selected or a following lesson has attendance', () => {
+    const sourceWithAttendance = [session('source', '2026-12-29', 1, 'terca', { student: 'falta' })]
+    const followingWithAttendance = [session('source', '2026-12-29', 1, 'terca'), session('next', '2026-12-31', 2, 'quinta', { student: 'presente' })]
 
-    const result = rescheduleLesson(lessons, 'source', '2027-01-04', ['segunda'])
+    expect(rescheduleLesson(sourceWithAttendance, 'source', '2026-12-31', ['terca', 'quinta'])).toBeUndefined()
+    expect(rescheduleLesson(followingWithAttendance, 'source', '2026-12-31', ['terca', 'quinta'])).toBeUndefined()
+  })
 
-    expect(result?.displacedSession).toBeUndefined()
-    expect(result?.lessons.map(({ id, date, lessonNumber }) => [id, date, lessonNumber])).toEqual([
-      ['first', '2026-12-14', 1],
-      ['last', '2026-12-28', 2],
-      ['source', '2027-01-04', 3],
+  it('only shifts the selected lesson when no following lessons exist', () => {
+    const lessons = [session('first', '2026-12-29', 1, 'terca'), session('source', '2026-12-31', 2, 'quinta')]
+
+    const result = rescheduleLesson(lessons, 'source', '2027-01-05', ['terca', 'quinta'])
+
+    expect(result?.lessons.map(({ id, date }) => [id, date])).toEqual([
+      ['first', '2026-12-29'],
+      ['source', '2027-01-05'],
     ])
-  })
-
-  it('does not reschedule a lesson that already has attendance', () => {
-    const lessons = [session('source', '2026-12-14', 'segunda', { student: 'falta' })]
-
-    expect(rescheduleLesson(lessons, 'source', '2026-12-21', ['segunda'])).toBeUndefined()
   })
 })

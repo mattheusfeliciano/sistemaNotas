@@ -55,13 +55,13 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
 - Migrations 011 `202612140011_student_profiles_and_enrollments.sql`, 012 `202612140012_student_documents_and_module_materials.sql` e 013 `202612140013_student_portal_access.sql` foram confirmadas como aplicadas pelo usuário, em ordem.
-- Migrations 014 `202612140014_atomic_teacher_lesson_reschedule.sql` e 015 `202612150001_recalculate_rescheduled_lessons.sql` estão pendentes de aplicação manual pelo usuário, nessa ordem após a 013.
+- O usuário informa que executou as migrations 014 `202612140014_atomic_teacher_lesson_reschedule.sql` e 015 `202612150001_recalculate_rescheduled_lessons.sql` no SQL Editor. A execução bem-sucedida ainda não foi confirmada; a migration 016 ficará pendente para aplicação manual.
 - O usuário confirmou configuração de `PORTAL_RATE_LIMIT_SECRET` e publicação da Edge Function `student-portal` no projeto remoto.
 - O portal retorna apenas notas e materiais das matrículas vinculadas ao perfil validado. PDFs privados continuam restritos à equipe.
 
 ## Etapa atual
 
-Em 15/12/2026: o reagendamento agora permite escolher uma data ocupada, deslocando a aula sem frequência para a próxima ocorrência livre do dia recorrente e recalculando a numeração da turma. A interface informa a aula deslocada, preserva o bloqueio quando há frequência registrada e permite marcar individualmente ou em lote as aulas do mesmo professor na data original. A seleção tem checkbox mestre indeterminado e alvos de toque maiores no mobile. Testes: `npm test` (9/9), `npm run build` e `git diff --check` passaram. Migrations pendentes para aplicação manual: 014 e 015, nessa ordem; nenhuma migration foi aplicada remotamente.
+Em 15/12/2026: comportamento de reagendamento atualizado conforme regra confirmada: ao adiar uma aula, essa e todas as seguintes são movidas pelas próximas ocorrências dos dias configurados (exemplo terça/quinta: 07/01/2027 → próxima aula 12/01/2027), com feriados pulados, sequência renumerada e frequência protegida. O frontend chama a nova RPC `reschedule_teacher_lessons_cascade`, definida na migration 016; 016 pendente para aplicação manual após 015. Mensagens seguras por código de erro continuam habilitadas. `npm test` (9/9), `npm run build` e `git diff --check` passaram; nenhuma migration foi aplicada remotamente.
 
 Etapa anterior: o commit `d35a9e8` reorganizou o portal do aluno e introduziu o reagendamento atômico de várias turmas do mesmo professor. Esta etapa atualiza a RPC para deslocar conflitos de data e recalcular o calendário.
 

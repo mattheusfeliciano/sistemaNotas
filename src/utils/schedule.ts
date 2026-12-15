@@ -105,26 +105,35 @@ export function recalculateFutureLessons(existing: AttendanceSession[], oldWeekd
 
 export function rescheduleLesson(existing: AttendanceSession[], sessionId: string, newDate: string, weekdays: Weekday[]) {
   const target = existing.find((session) => session.id === sessionId)
-  if (!target || !isValidDateKey(newDate) || target.date === newDate || Object.keys(target.attendance).length) return undefined
-  const displaced = existing.find((session) => session.id !== sessionId && session.date === newDate)
-  if (displaced && Object.keys(displaced.attendance).length) return undefined
+  if (!target || !isValidDateKey(newDate) || newDate <= target.date || Object.keys(target.attendance).length) return undefined
+  const ordered = [...existing].sort((a, b) => (a.lessonNumber ?? Number.MAX_SAFE_INTEGER) - (b.lessonNumber ?? Number.MAX_SAFE_INTEGER) || a.date.localeCompare(b.date))
+  const targetIndex = ordered.findIndex((session) => session.id === sessionId)
+  const affected = ordered.slice(targetIndex)
+  if (affected.some((session) => Object.keys(session.attendance).length)) return undefined
 
-  let displacedDate: string | undefined
-  if (displaced) {
-    const weekday = displaced.weekday ?? (Object.keys(weekdayNumber).find((day) => weekdayNumber[day as Weekday] === dateFromKey(newDate).getDay()) as Weekday)
-    const daysAhead = (weekdayNumber[weekday] - dateFromKey(newDate).getDay() + 7) % 7 || 7
-    let candidate = addDays(dateFromKey(newDate), daysAhead)
-    const occupiedDates = new Set(existing.filter((session) => session.id !== sessionId && session.id !== displaced.id).map((session) => session.date))
-    while (occupiedDates.has(dateKey(candidate))) candidate = addDays(candidate, 7)
-    displacedDate = dateKey(candidate)
+  const occupiedDates = new Set(ordered.slice(0, targetIndex).map((session) => session.date))
+  if (occupiedDates.has(newDate)) return undefined
+  const scheduleWeekdays = weekdays.length ? weekdays : [target.weekday ?? (Object.keys(weekdayNumber).find((day) => weekdayNumber[day as Weekday] === dateFromKey(target.date).getDay()) as Weekday)]
+  const nextScheduledDate = (after: string) => {
+    let candidate = addDays(dateFromKey(after), 1)
+    let holidayAdjusted = false
+    while (!scheduleWeekdays.some((weekday) => weekdayNumber[weekday] === candidate.getDay()) || nationalHolidayName(candidate) || occupiedDates.has(dateKey(candidate))) {
+      if (scheduleWeekdays.some((weekday) => weekdayNumber[weekday] === candidate.getDay()) && nationalHolidayName(candidate)) holidayAdjusted = true
+      candidate = addDays(candidate, 1)
+    }
+    occupiedDates.add(dateKey(candidate))
+    return { date: dateKey(candidate), holidayAdjusted }
   }
 
-  const lessons = existing.map((session) => session.id === sessionId
-    ? { ...session, date: newDate, holidayAdjusted: false }
-    : session.id === displaced?.id
-      ? { ...session, date: displacedDate! }
-      : session)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((session, index) => ({ ...session, lessonNumber: index + 1 }))
-  return { lessons, weekdays, displacedSession: displaced && displacedDate ? { id: displaced.id, date: displacedDate } : undefined }
+  let lastDate = newDate
+  const shiftedSessions: { id: string; fromDate: string; date: string; lessonNumber?: number }[] = []
+  const lessons = ordered.map((session) => {
+    const affectedIndex = affected.findIndex((item) => item.id === session.id)
+    if (affectedIndex < 0) return session
+    const next = affectedIndex === 0 ? { date: newDate, holidayAdjusted: false } : nextScheduledDate(lastDate)
+    lastDate = next.date
+    if (session.date !== next.date) shiftedSessions.push({ id: session.id, fromDate: session.date, date: next.date, lessonNumber: session.lessonNumber })
+    return { ...session, date: next.date, holidayAdjusted: next.holidayAdjusted }
+  }).map((session, index) => ({ ...session, lessonNumber: index + 1 }))
+  return { lessons: lessons.sort((a, b) => a.date.localeCompare(b.date)), weekdays, shiftedSessions }
 }
