@@ -290,7 +290,7 @@ export default function App() {
     const headers = [t('Aluno'), t('Chamada'), ...group.modules.flatMap((module) => module.model === 'prova-trabalhos' ? [`${module.name} - ${t('Prova')}`, ...[0, 1, 2].map((i) => `${module.name} - ${t('Trabalho')} ${i + 1}`), `${module.name} - ${t('Total')}`] : module.model === 'projeto' ? [`${module.name} - ${t('Projeto')}`, `${module.name} - ${t('Média')}`] : module.model === 'nota-unica' ? [`${module.name} - ${t('Nota')}`, `${module.name} - ${t('Média')}`] : module.model === 'office' ? ['Word', 'Excel', 'PowerPoint', `${module.name} - ${t('Média')}`] : [`${module.name} - ${t('Teórica')}`, `${module.name} - ${t('Prática')}`, `${module.name} - ${t('Média')}`]), t('Média geral')]
     const rows = group.students.map((student) => [student.name, student.callNumber ?? '', ...group.modules.flatMap((module) => { const scores = student.scores[module.id] ?? emptyScores(); const fields = module.model === 'prova-trabalhos' ? [scores.prova, ...[0, 1, 2].map((i) => scores.trabalhos[i])] : module.model === 'projeto' ? [scores.projeto] : module.model === 'nota-unica' ? [scores.notaUnica] : module.model === 'office' ? [scores.word, scores.excel, scores.powerpoint] : [scores.teorica, scores.pratica]; return [...fields, moduleAverage(module.model, scores)] }), courseAverage(student, group.modules)])
     const delimiter = locale === 'pt-BR' ? ';' : ','
-    const csv = [headers, ...rows].map((row) => row.map((value) => `"${String(typeof value === 'number' ? value.toLocaleString(locale) : value ?? '').replaceAll('"', '""')}"`).join(delimiter)).join('\r\n')
+    const csv = [headers, ...rows].map((row) => row.map((value) => csvCell(value, locale)).join(delimiter)).join('\r\n')
     download(`${safeName(group.name)}-notas.csv`, csv, 'text/csv;charset=utf-8')
   }
   function restoreBackup(file?: File) {
@@ -375,6 +375,11 @@ function workspaceFailureMessage(reason: unknown) {
 
 function normalizeStudentName(name: string) { return name.trim().replace(/\s+/g, ' ').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleUpperCase('pt-BR') }
 function safeName(name: string) { return name.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, '-') }
+function csvCell(value: string | number | null | undefined, locale: string) {
+  const text = String(typeof value === 'number' ? value.toLocaleString(locale) : value ?? '')
+  const safeText = /^[\u0000-\u0020]*[=+\-@]/.test(text) ? `'${text}` : text
+  return `"${safeText.replaceAll('"', '""')}"`
+}
 function isAppData(value: unknown): value is AppData {
   if (!value || typeof value !== 'object' || !('classes' in value) || !Array.isArray(value.classes)) return false
   const classes = value.classes as unknown[]; const ids = new Set<string>(); const moduleIds = new Set<string>(); const studentIds = new Set<string>()

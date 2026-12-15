@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit:** `d35a9e8` — `feat: melhora portal e reagendamento de aulas`
+**Último commit:** `fd98b1a` — `docs: atualiza retomada após sincronização`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140013_student_portal_access.sql` (migrations 011–013 recém-confirmadas)
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -55,7 +55,7 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
 - Migrations 011 `202612140011_student_profiles_and_enrollments.sql`, 012 `202612140012_student_documents_and_module_materials.sql` e 013 `202612140013_student_portal_access.sql` foram confirmadas como aplicadas pelo usuário, em ordem.
-- Não há migration pendente registrada neste momento.
+- Migration `202612140014_atomic_teacher_lesson_reschedule.sql` está pendente de aplicação manual pelo usuário, após a 013.
 - O usuário confirmou configuração de `PORTAL_RATE_LIMIT_SECRET` e publicação da Edge Function `student-portal` no projeto remoto.
 - O portal retorna apenas notas e materiais das matrículas vinculadas ao perfil validado. PDFs privados continuam restritos à equipe.
 
@@ -63,7 +63,9 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 Em 15/12/2026: commit `d35a9e8` (`feat: melhora portal e reagendamento de aulas`) reorganizou o portal do aluno para separar materiais e notas por turma/módulo, com médias, contagens e estados vazios responsivos; também incluiu o acesso ao perfil pelo diretório geral de alunos. Materiais já eram retornados para todas as matrículas do perfil, sem migration adicional. Professores podem escolher aulas de outras turmas associadas ao mesmo professor, na mesma data, para reagendar juntas. A RPC valida acesso, professor, frequência e conflitos, e aplica as mudanças atomicamente. Migration pendente para aplicação manual: `202612140014_atomic_teacher_lesson_reschedule.sql`, após 013.
 
-Validação atual: `npm run build` e `git diff --check` passaram. Build em 604,70 kB no bundle principal, com aviso conhecido do Vite para chunks acima de 500 kB. A migration 014 não foi aplicada remotamente; a operação do RPC depende de sua aplicação no Supabase.
+Validação da etapa anterior: `npm run build` e `git diff --check` passaram. A migration 014 não foi aplicada remotamente; a operação do RPC depende de sua aplicação no Supabase.
+
+Varredura estática em 15/12/2026: encontrei e corrigi risco de CSV formula injection, adiamento dos chunks da área de equipe e do portal até serem necessários, e adicionei HSTS ao `_headers` do Cloudflare Pages. `npm audit` reportou 0 avisos para 108 dependências no lockfile npm. Build passou: primeira carga caiu de ~183 KB para ~152 KB gzip (JS inicial + CSS); app autenticado fica num chunk de 30 KB gzip, e portal em 2,63 KB gzip. `dist` ocupa 708 KB; `node_modules` ocupa 143 MB localmente e não é publicado como site estático. A checagem da Edge Function Deno e testes de RLS contra o projeto remoto não foram possíveis neste ambiente. A importação da função usa versão major aberta (`npm:@supabase/supabase-js@2`) e deve ser pinada/lockada em etapa própria. CSP, X-Frame-Options, nosniff, Referrer-Policy e Permissions-Policy já estavam em `public/_headers`; HSTS agora está incluído. A segurança das policies foi revisada estaticamente, sem alterar privilégios. O JWT do Supabase tem validade configurável em Auth > Settings > Sessions; access tokens curtos não encerram sessões enquanto refresh tokens ativos continuam sendo renovados automaticamente. Timebox/inatividade para exigir reautenticação dependem do plano Pro ou superior segundo a documentação atual do Supabase. Recursos de WAF da zona Cloudflare exigem domínio próprio passando pelo proxy; a publicação Pages em si não protege as chamadas diretas para `*.supabase.co`.
 
 Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário confirmou migrations 011–013, configuração do segredo e deploy da função. A chamada remota com código/PIN fictícios retornou `401` com a mensagem genérica esperada para credencial inválida, sem dados pessoais; isso confirma execução do endpoint e acesso ao RPC. Próxima etapa: emitir credencial de teste pela gestão e validar consulta, escopo, materiais e revogação pela interface, sem compartilhar código/PIN.
 
@@ -75,7 +77,7 @@ Nesta etapa, o frontend foi preparado como PWA instalável no iPhone: manifest, 
 
 Na etapa seguinte, foi adicionada navegação inferior fixa no mobile com Turmas, Alunos, Frequência, Materiais e Configurações; a sidebar e as abas de desktop foram mantidas. Em celular, as abas internas da turma ficam na barra inferior para reduzir duplicidade. Frequência/Materiais abrem a turma já selecionada ou a primeira turma visível para a conta; nenhuma nova permissão foi concedida e a consulta continua limitada pelo escopo de `data.classes` carregado sob RLS. Não há migration. A validação de build está registrada abaixo.
 
-Na tela geral de Alunos, tocar no nome ou avatar abre o perfil da matrícula correspondente ao resultado selecionado, usando o modal de perfil existente e mantendo o escopo RLS da turma. Não exige migration; alteração local ainda não commitada.
+Na tela geral de Alunos, tocar no nome ou avatar abre o perfil da matrícula correspondente ao resultado selecionado, usando o modal de perfil existente e mantendo o escopo RLS da turma. Incluído no commit `d35a9e8`; não exige migration.
 
 ## Validação registrada
 
@@ -98,6 +100,7 @@ Na tela geral de Alunos, tocar no nome ou avatar abre o perfil da matrícula cor
 - PWA/mobile iPhone: `npm run build` e `git diff --check` passaram. Artefatos PWA estão presentes em `dist`; o bundle principal ficou em 595,71 kB e mantém o aviso existente do Vite acima de 500 kB. Fluxo de instalação foi conferido contra as instruções atuais da Apple, mas não foi possível executar no iPhone neste ambiente. Sem migration. Publicação HTTPS necessária para registrar o service worker e instalar.
 - Navegação mobile: `npm run build` e `git diff --check` passaram; bundle principal 597,86 kB com aviso Vite acima de 500 kB. Menu inferior de cinco itens em telas até 740 px, safe area, avisos/toasts elevados para não ficarem atrás da barra, opções contextuais para frequência/materiais; desktop mantém a sidebar. Dados seguem sob escopo RLS já aplicado, sem migration.
 - Perfil pelo diretório geral de alunos: `npm run build` e `git diff --check` passaram; bundle principal 598,15 kB e segue com o aviso Vite acima de 500 kB. O clique seleciona a matrícula/turma correspondente, abre o perfil já existente e mantém permissões de Gestão/Professor. Sem migration.
+- Varredura de segurança/performance: `npm audit` reportou 0 vulnerabilidades (108 dependências npm); revisão estática confirmou RLS nas tabelas privadas, sem permissões `anon` para dados de aluno, chaves secretas apenas na Edge Function e `security definer` com `search_path = ''`. CSV neutraliza células que podem virar fórmulas. `npm run build` e `git diff --check` passaram; bundle dividido em 484,88 kB inicial (140,62 KB gzip), 111,78 kB App (30,12 KB gzip), 8,06 kB portal (2,63 KB gzip) e 2,66 kB serviço do portal (1,22 KB gzip). Sem migration nova. Revisão remota de RLS e cheque Deno indisponíveis; Edge Function ainda usa import major aberta.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto

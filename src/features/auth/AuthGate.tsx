@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowRight, Eye, EyeOff, GraduationCap } from 'lucide-react'
@@ -7,7 +7,8 @@ import LoadingSpinner from '../../components/feedback/LoadingSpinner'
 import { AuthProvider } from './AuthContext'
 import type { StaffRole } from './AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
-import StudentPortal from '../alunos/components/StudentPortal'
+
+const StudentPortal = lazy(() => import('../alunos/components/StudentPortal'))
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { t } = useLocale()
@@ -79,7 +80,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (!isSupabaseConfigured || !supabase) return <main className="auth-screen"><section className="auth-card setup-card"><div className="auth-brand"><span><GraduationCap size={22} /></span><strong>ponto<span>.</span></strong></div><p className="auth-eyebrow">{t('CONFIGURAÇÃO NECESSÁRIA')}</p><h1>{t('Conecte seu projeto Supabase')}</h1><p className="auth-copy">{t('Crie um arquivo .env.local na raiz, usando a URL do projeto e a chave publicável do Supabase. Depois, aplique as migrations em supabase/migrations.')}</p><pre>{'VITE_SUPABASE_URL=https://seu-projeto.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publicavel'}</pre><p className="auth-footnote">{t('Não use a chave secreta ou service_role no navegador.')}</p></section></main>
-  if (showStudentPortal) return <StudentPortal onBack={() => setShowStudentPortal(false)} />
+  if (showStudentPortal) return <Suspense fallback={<main className="auth-screen"><div className="auth-loading auth-loading-screen" role="status" aria-live="polite"><LoadingSpinner size="large" /><strong>{t('Quase lá!')}</strong><span>{t('Consultando…')}</span></div></main>}><StudentPortal onBack={() => setShowStudentPortal(false)} /></Suspense>
   const db = supabase
   if (checking) return <main className="auth-screen"><div className="auth-loading auth-loading-screen" role="status" aria-live="polite"><LoadingSpinner size="large" /><strong>{t('Quase lá!')}</strong><span>{t('Verificando sessão…')}</span></div></main>
   if (session?.user && staffStatus === 'checking') return <main className="auth-screen"><div className="auth-loading auth-loading-screen" role="status" aria-live="polite"><LoadingSpinner size="large" /><strong>{t('Quase lá!')}</strong><span>{t('Verificando sessão…')}</span></div></main>
