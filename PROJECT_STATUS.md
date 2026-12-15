@@ -55,13 +55,13 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
 - Migrations 011 `202612140011_student_profiles_and_enrollments.sql`, 012 `202612140012_student_documents_and_module_materials.sql` e 013 `202612140013_student_portal_access.sql` foram confirmadas como aplicadas pelo usuário, em ordem.
-- O usuário informa que executou as migrations 014 `202612140014_atomic_teacher_lesson_reschedule.sql` e 015 `202612150001_recalculate_rescheduled_lessons.sql` no SQL Editor. A execução bem-sucedida ainda não foi confirmada; a migration 016 ficará pendente para aplicação manual.
+- O usuário confirmou que executou as migrations 014 `202612140014_atomic_teacher_lesson_reschedule.sql`, 015 `202612150001_recalculate_rescheduled_lessons.sql`, 016 `202612150002_cascade_rescheduled_lessons.sql` e 017 `202612150003_fix_rescheduled_lesson_record.sql` no SQL Editor. A 017 reinstala a RPC corrigida após erro `42703`; falta validar uma tentativa real no app.
 - O usuário confirmou configuração de `PORTAL_RATE_LIMIT_SECRET` e publicação da Edge Function `student-portal` no projeto remoto.
 - O portal retorna apenas notas e materiais das matrículas vinculadas ao perfil validado. PDFs privados continuam restritos à equipe.
 
 ## Etapa atual
 
-Em 15/12/2026: comportamento de reagendamento atualizado conforme regra confirmada: ao adiar uma aula, essa e todas as seguintes são movidas pelas próximas ocorrências dos dias configurados (exemplo terça/quinta: 07/01/2027 → próxima aula 12/01/2027), com feriados pulados, sequência renumerada e frequência protegida. Commit `5672565` (`feat: propaga reagendamento pelo calendário`). O frontend chama a nova RPC `reschedule_teacher_lessons_cascade`, definida na migration 016; 016 pendente para aplicação manual após 015. Mensagens seguras por código de erro continuam habilitadas. `npm test` (9/9), `npm run build` e `git diff --check` passaram; nenhuma migration foi aplicada remotamente. Próximo passo: aplicar a migration 016 no Supabase, publicar o frontend e validar o reagendamento ponta a ponta.
+Em 15/12/2026: comportamento de reagendamento atualizado conforme regra confirmada: ao adiar uma aula, essa e todas as seguintes são movidas pelas próximas ocorrências dos dias configurados (exemplo terça/quinta: 07/01/2027 → próxima aula 12/01/2027), com feriados pulados, sequência renumerada e frequência protegida. Commit `5672565` (`feat: propaga reagendamento pelo calendário`) e documentação em `cdc8d1a`. O frontend chama a RPC `reschedule_teacher_lessons_cascade`; o usuário confirmou a aplicação das migrations 014–017. Após o `42703`, a migration 017 reinstala a função incluindo `occurrence_no` no registro do loop. Próximo passo: repetir o reagendamento no app e validar o resultado ponta a ponta.
 
 Etapa anterior: o commit `d35a9e8` reorganizou o portal do aluno e introduziu o reagendamento atômico de várias turmas do mesmo professor. Esta etapa atualiza a RPC para deslocar conflitos de data e recalcular o calendário.
 
