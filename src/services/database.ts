@@ -26,7 +26,7 @@ function asScores(row?: Record<string, unknown>): Scores {
 
 export async function loadWorkspace(): Promise<AppData> {
   const db = client()
-  const [profileResult, classesResult, studentsResult, modulesResult, gradesResult, coursesResult, teachersResult, sessionsResult, attendanceResult] = await Promise.all([
+  const [profileResult, classesResult, studentsResult, modulesResult, gradesResult, coursesResult, teachersResult, sessionsResult, attendanceResult, materialsResult] = await Promise.all([
     db.from('profiles').select('passing_grade').single(),
     db.from('classes').select('id, name, course, course_id, teacher_id, weekly_lessons, weekday_1, weekday_2, start_time, end_time, start_date, created_at').order('created_at'),
     db.from('students').select('id, class_id, student_profile_id, name, call_number, enrollment_status, ended_at').order('name'),
@@ -36,6 +36,7 @@ export async function loadWorkspace(): Promise<AppData> {
     db.from('teachers').select('id, name').order('name'),
     db.from('attendance_sessions').select('id, class_id, session_date, lesson_number, recurring_weekday, occurrence_no, holiday_adjusted').order('session_date'),
     db.from('attendance_records').select('session_id, student_id, status'),
+    db.from('module_materials').select('id, module_id, title, drive_url').order('created_at'),
   ])
   if (profileResult.error) throw profileResult.error
   if (classesResult.error) throw classesResult.error
@@ -46,9 +47,12 @@ export async function loadWorkspace(): Promise<AppData> {
   if (teachersResult.error) throw teachersResult.error
   if (sessionsResult.error) throw sessionsResult.error
   if (attendanceResult.error) throw attendanceResult.error
+  if (materialsResult.error) throw materialsResult.error
 
   const scoresByPair = new Map<string, Scores>()
   for (const row of gradesResult.data) scoresByPair.set(`${row.student_id}:${row.module_id}`, asScores(row))
+  const materialsByModule = new Map<string, { id: string; title: string; driveUrl: string }[]>()
+  for (const material of materialsResult.data) materialsByModule.set(material.module_id, [...(materialsByModule.get(material.module_id) ?? []), { id: material.id, title: material.title, driveUrl: material.drive_url }])
   const groups: ClassGroup[] = classesResult.data.map((group) => ({
     id: group.id,
     name: group.name,
@@ -69,7 +73,7 @@ export async function loadWorkspace(): Promise<AppData> {
       lessonNumber: session.lesson_number ?? undefined,
       attendance: Object.fromEntries(attendanceResult.data.filter((record) => record.session_id === session.id).map((record) => [record.student_id, record.status as 'presente' | 'falta'])),
     })),
-    modules: modulesResult.data.filter((module) => module.class_id === group.id).map((module) => ({ id: module.id, name: module.name, order: module.sort_order, status: module.status, model: module.model, officeComponent: module.office_component })),
+    modules: modulesResult.data.filter((module) => module.class_id === group.id).map((module) => ({ id: module.id, name: module.name, order: module.sort_order, status: module.status, model: module.model, officeComponent: module.office_component, materials: materialsByModule.get(module.id) ?? [] })),
     students: studentsResult.data.filter((student) => student.class_id === group.id).map((student) => ({
       id: student.id,
       profileId: student.student_profile_id,
@@ -166,6 +170,24 @@ export async function persistWorkspaceDiff(previous: AppData, next: AppData, own
     const old = beforeModules.get(id)
     if (!old || old.name !== module.name || old.order !== module.order || old.status !== module.status || old.model !== module.model || old.officeComponent !== module.officeComponent || old.classId !== module.classId) {
       const { error } = await db.from('modules').upsert({ id, class_id: module.classId, name: module.name, sort_order: module.order, status: module.status, model: module.model, office_component: module.officeComponent ?? false })
+      if (error) throw error
+    }
+  }
+  for (const [moduleId, module] of afterModules) {
+    const oldMaterials = new Map((beforeModules.get(moduleId)?.materials ?? []).map((material) => [material.id, material]))
+    const newMaterials = new Map((module.materials ?? []).map((material) => [material.id, material]))
+    for (const [id, material] of newMaterials) {
+      const old = oldMaterials.get(id)
+      if (!old) {
+        const { error } = await db.from('module_materials').insert({ id, module_id: moduleId, title: material.title, drive_url: material.driveUrl, created_by: ownerId })
+        if (error) throw error
+      } else if (old.title !== material.title || old.driveUrl !== material.driveUrl) {
+        const { error } = await db.from('module_materials').update({ title: material.title, drive_url: material.driveUrl }).eq('id', id)
+        if (error) throw error
+      }
+    }
+    for (const id of oldMaterials.keys()) if (!newMaterials.has(id)) {
+      const { error } = await db.from('module_materials').delete().eq('id', id).eq('module_id', moduleId)
       if (error) throw error
     }
   }

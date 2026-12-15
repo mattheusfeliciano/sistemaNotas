@@ -34,12 +34,10 @@ Ponto é um painel web para gestão de turmas, alunos, módulos, notas, frequên
 
 ## Etapa em andamento / último ponto
 
-O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O commit `1c47684` registra gestão escolar, controle de acesso e o botão para mostrar/ocultar senha. A separação de perfis permanentes e matrículas foi implementada; a migration 011 está pendente de aplicação manual.
+O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O commit `1c47684` registra gestão escolar, controle de acesso e o botão para mostrar/ocultar senha. O commit `ac8f3d2` implementa perfis permanentes e matrículas separadas (migration 011). Documentos privados e materiais por módulo foram implementados localmente; migration 012 está pendente de aplicação manual.
 
 Continuam **não implementados**:
 
-- cadastro institucional mais completo e documentos/certificados em PDF;
-- links ou arquivos de materiais por módulo;
 - portal de consulta de notas e downloads para alunos, sem conta tradicional.
 
 Conclusão de arquitetura já recomendada: o portal do aluno pode dispensar conta e senha tradicionais, mas não pode ser anônimo. Usar credencial individual aleatória e revogável (código + segundo fator/PIN), proteção contra tentativas, validação no servidor e resposta contendo apenas os dados daquele aluno. Não expor consultas `anon` às tabelas de notas/alunos nem usar ID sequencial, chamada, data de nascimento ou CPF como segredo.
@@ -49,8 +47,8 @@ Conclusão de arquitetura já recomendada: o portal do aluno pode dispensar cont
 Continuar nesta ordem:
 
 1. Aplicar a migration 011 no Supabase e conferir a conversão e o fluxo de rematrícula.
-2. Próxima implementação: documentos/certificados em armazenamento privado e materiais por módulo com links ou arquivos.
-3. Implementar portal somente leitura de aluno com código individual aleatório e PIN, validação no servidor, rate limit e revogação.
+2. Aplicar a migration 012 e validar upload/download de PDF, regras de acesso e links de materiais.
+3. Implementar portal somente leitura de aluno com código individual aleatório e PIN, validação no servidor, proteção contra tentativas e revogação.
 4. Ampliar com relatórios e auditoria, sem aplicar SQL remotamente.
 
 Para arquivos: metadados de documentos/materiais em tabelas próprias; documentos pessoais em bucket privado; downloads por URL assinada de curta duração depois de validar permissão. Links do Drive são aceitáveis para material de aula, mas links “qualquer pessoa com o link” podem ser repassados e não devem guardar certificados ou documentos pessoais.
@@ -59,11 +57,12 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
 - Migration 011 `202612140011_student_profiles_and_enrollments.sql` está pendente de aplicação manual.
-- Não há migration de documentos, materiais ou acesso do aluno criada ainda.
+- Migration 012 `202612140012_student_documents_and_module_materials.sql` está preparada e pendente de aplicação manual; aplique depois da 011.
+- O portal do aluno não foi implementado; planejar autenticação individual com escopo mínimo e sem consultas anônimas às notas.
 
 ## Alterações locais na última retomada
 
-Além do último commit, há mudanças locais de data localizada (`DD/MM/AAAA` em PT-BR), remoção do seletor de idioma do topo, documentação de arquitetura/limites no `README.md`, papéis/RLS para escola única, ajustes de persistência para preservar o dono original das turmas, área de gestão de equipe e arquivos de operação. Preservar essas alterações e não incluí-las em commits sem solicitação explícita.
+A implementação pendente da etapa 012 inclui upload de PDF privado para alunos, download assinado temporário, administração de links HTTPS do Google Drive por módulo, validações na interface e no banco, e estilos responsivos para celular. Está pronta para validação/build e commit. O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar.
 
 ## Validação registrada
 
@@ -75,6 +74,7 @@ Além do último commit, há mudanças locais de data localizada (`DD/MM/AAAA` e
 - Correção do aviso de vínculo: ao abrir criação/edição de turma, busca o registro novamente via Supabase RLS; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
 - Olho de senha aplicado no login/cadastro; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
 - Perfis permanentes, matrícula reutilizável e encerramento sem apagar notas/frequência implementados. `npm run build` e `git diff --check` passaram; migration 011 ainda não foi aplicada ou validada no Supabase remoto.
+- Documentos e certificados: bucket privado (10 MB/PDF), permissões de gestão/professor e links de materiais por módulo via Drive. Migration 012 não foi aplicada remotamente.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto
