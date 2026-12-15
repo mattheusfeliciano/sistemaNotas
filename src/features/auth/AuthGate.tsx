@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { ArrowRight, Eye, EyeOff, GraduationCap } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, GraduationCap, LockKeyhole, Mail } from 'lucide-react'
 import { isSupabaseConfigured, supabase } from '../../lib/supabase'
 import LoadingSpinner from '../../components/feedback/LoadingSpinner'
 import { AuthProvider } from './AuthContext'
 import type { StaffRole } from './AuthContext'
 import { useLocale } from '../../contexts/LocaleContext'
+import LoginIllustration from './LoginIllustration'
+import LoginFooter from './LoginFooter'
 
 const StudentPortal = lazy(() => import('../alunos/components/StudentPortal'))
 
@@ -87,5 +89,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (session?.user && staffStatus !== 'ativo') return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span><GraduationCap size={22} /></span><strong>ponto<span>.</span></strong></div><p className="auth-eyebrow">{t('ÁREA DO PROFESSOR')}</p><h1>{t(staffStatus === 'pendente' ? 'Sua conta aguarda liberação da gestão da escola.' : staffStatus === 'bloqueado' ? 'Esta conta não tem acesso liberado. Fale com a gestão da escola.' : 'Não foi possível verificar as permissões da conta. Tente novamente.')}</h1><button className="button button-dark auth-submit" onClick={() => staffStatus === 'error' ? window.location.reload() : void db.auth.signOut()}>{t(staffStatus === 'error' ? 'Tentar novamente' : 'Sair')}</button></section></main>
   if (session?.user && staffRole) return <AuthProvider value={{ user: session.user, staffRole, signOut: async () => { await db.auth.signOut() } }}>{children}</AuthProvider>
 
-  return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><span><GraduationCap size={22} /></span><strong>ponto<span>.</span></strong></div><p className="auth-eyebrow">{t('ÁREA DO PROFESSOR')}</p><h1>{t(mode === 'signin' ? 'Que bom ter você de volta.' : 'Crie sua conta.')}</h1><p className="auth-copy">{t(mode === 'signin' ? 'Entre para acessar suas turmas e notas.' : 'Sua área de trabalho, organizada em um só lugar.')}</p><form className="auth-form" onSubmit={submit}><label className="field-label">{t('E-mail')}<input name="email" type="email" autoComplete="email" placeholder={t('voce@exemplo.com')} required maxLength={254} /></label><label className="field-label">{t('Senha')}<span className="auth-password-wrap"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} placeholder={t(mode === 'signup' ? 'Mínimo de 8 caracteres' : 'Sua senha')} required minLength={mode === 'signup' ? 8 : 1} maxLength={128} /><button className="auth-password-toggle" type="button" aria-label={t(showPassword ? 'Ocultar senha' : 'Mostrar senha')} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>{error && <p className="auth-error" role="alert">{error}</p>}{message && <p className="auth-message" role="status">{message}</p>}<button className="button button-dark auth-submit" type="submit" disabled={pending}>{pending ? <><LoadingSpinner size="small" /> {t('Aguarde…')}</> : <>{t(mode === 'signin' ? 'Entrar' : 'Criar conta')} <ArrowRight size={16} /></>}</button></form>{mode === 'signin' && <button className="auth-portal-link" type="button" onClick={() => { setShowStudentPortal(true); setError('') }}>{t('Sou aluno: consultar notas e materiais')}</button>}<p className="auth-switch">{t(mode === 'signin' ? 'Ainda não tem uma conta?' : 'Já tem uma conta?')} <button onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setShowPassword(false); setError(''); setMessage('') }}>{t(mode === 'signin' ? 'Criar conta' : 'Entrar')}</button></p><p className="auth-footnote">{t('Ao continuar, você confirma que está usando este espaço para gerenciar suas próprias turmas.')}</p></section></main>
+  return <main className="auth-screen login-screen"><div className="login-frame"><section className="auth-card login-card">
+    <div className="auth-brand login-brand"><span><GraduationCap size={40} strokeWidth={2.2} /></span><strong>ponto<span>.</span></strong></div>
+    <p className="auth-eyebrow login-eyebrow">{t('PAINEL DE NOTAS')}</p>
+    <h1>{t(mode === 'signin' ? 'Bem-vindo de volta!' : 'Crie sua conta.')}</h1>
+    <p className="auth-copy login-copy">{t(mode === 'signin' ? 'Acesse sua conta para organizar suas turmas, avaliações e acompanhar o desempenho dos alunos.' : 'Sua área de trabalho, organizada em um só lugar.')}</p>
+    <form className="auth-form login-form" onSubmit={submit}>
+      <label className="field-label login-field">{t('E-mail')}<span className="login-input-wrap"><Mail size={23} aria-hidden="true" /><input name="email" type="email" autoComplete="email" placeholder={t('seu@email.com')} required maxLength={254} /></span></label>
+      <label className="field-label login-field">{t('Senha')}<span className="login-input-wrap"><LockKeyhole size={23} aria-hidden="true" /><input name="password" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} placeholder={t(mode === 'signup' ? 'Mínimo de 8 caracteres' : 'Sua senha')} required minLength={mode === 'signup' ? 8 : 1} maxLength={128} /><button className="auth-password-toggle" type="button" aria-label={t(showPassword ? 'Ocultar senha' : 'Mostrar senha')} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? <EyeOff size={21} /> : <Eye size={21} />}</button></span></label>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      {message && <p className="auth-message" role="status">{message}</p>}
+      <button className="button button-dark auth-submit login-submit" type="submit" disabled={pending}>{pending ? <><LoadingSpinner size="small" /> {t('Aguarde…')}</> : <>{t(mode === 'signin' ? 'Entrar' : 'Criar conta')} <ArrowRight size={22} /></>}</button>
+    </form>
+    {mode === 'signin' && <button className="auth-portal-link login-portal-link" type="button" onClick={() => { setShowStudentPortal(true); setError('') }}>{t('Sou um estudante: verificar notas e materiais')}</button>}
+    <p className="auth-switch login-switch">{t(mode === 'signin' ? 'Não tem uma conta?' : 'Já tem uma conta?')} <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setShowPassword(false); setError(''); setMessage('') }}>{t(mode === 'signin' ? 'Criar conta' : 'Entrar')}</button></p>
+    <p className="auth-footnote login-footnote">{t('Continuando, você confirma que está usando seu próprio espaço para gerenciar suas aulas.')}</p>
+    <LoginFooter />
+  </section><aside className="login-visual" aria-label={t('Ilustração de organização de turmas e notas')}><LoginIllustration /><p>{t('Mais organização para ensinar.')}<strong>{t('Mais tempo para transformar.')}</strong><span /></p></aside></div></main>
 }

@@ -173,3 +173,110 @@ body,.app-shell,.main-area{min-height:100vh;min-height:100dvh}
   .student-portal-summary article{align-items:flex-start;flex-direction:column;gap:4px}
   .student-portal-result-heading .button{min-height:40px}
 }
+
+/* Login page composition */
+.auth-screen.login-screen{display:block;min-height:100dvh;padding:36px 32px;background:#fbf9f2}
+.login-frame{position:relative;display:grid;grid-template-columns:minmax(0,46%) minmax(0,54%);width:100%;min-height:calc(100dvh - 72px);overflow:hidden;border-radius:36px;background:#fffefa;box-shadow:0 7px 22px #332b1712}
+.auth-card.login-card{align-self:center;width:100%;max-width:none;margin:0;padding:64px clamp(32px,4.2vw,64px) 46px clamp(42px,6.25vw,96px);border:0;border-radius:0;background:transparent;box-shadow:none}
+.login-brand{gap:20px;margin:0 0 40px}
+.login-brand>span{display:grid;place-items:center;flex:none;width:96px;height:92px;border:0;border-radius:25px;background:#ffd74f;color:#252525;box-shadow:none}
+.login-brand strong{font:700 54px 'Space Grotesk',sans-serif;letter-spacing:-3px;line-height:1;color:#202020}
+.login-brand strong span{color:#f4bd26}
+.login-eyebrow{margin:0 0 15px;color:#818181;font-size:17px;letter-spacing:2px}
+.login-card h1{font:700 45px/1.1 'DM Sans',sans-serif;letter-spacing:-1.8px}
+.login-copy{max-width:520px;margin:18px 0 40px;color:#747474;font-size:19px;line-height:1.55}
+.login-form{gap:19px}
+.login-field{gap:10px;color:#171717;font-size:16px;font-weight:700}
+.login-input-wrap{position:relative;display:flex;align-items:center;color:#666}
+.login-input-wrap>svg{position:absolute;left:18px;flex:none;pointer-events:none}
+.login-input-wrap>input,.login-form .auth-password-wrap input{width:100%;height:60px;padding:0 54px 0 60px;border:1px solid #d8d8d8;border-radius:14px;background:#fffefa;color:#252525;font-size:18px;font-weight:400;box-shadow:0 1px 3px #17171708}
+.login-input-wrap>input::placeholder{color:#aaa}
+.login-input-wrap .auth-password-toggle{right:8px;width:40px;height:40px}
+.login-submit{height:66px;margin-top:7px;border:0;border-radius:14px;background:#202020;box-shadow:none;font-size:20px;font-weight:600}
+.login-submit:hover{transform:translateY(-1px);box-shadow:0 5px 13px #17171720}
+.login-portal-link{margin:26px auto 0;color:#313131;font-size:16px}
+.login-switch{margin:14px 0 0;padding:20px 0 0;border-top:1px solid #f0eee8;color:#777;font-size:16px}
+.login-switch button{font-size:16px}
+.login-footnote{margin:36px -20px 0;padding:0;border:0;color:#858585;text-align:center;font-size:12px;line-height:1.5}
+.login-copyright{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;margin:15px -16px 0;color:#8a887f;font-size:11px;line-height:1.5;text-align:center}
+.login-copyright a{color:#4b4943;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.login-copyright span{color:#c4bfae}
+.student-access-card .student-portal-security-note{display:flex;align-items:flex-start;gap:7px;margin:22px 0 0;padding:0;border:0;font-size:11px;line-height:1.5}
+.student-access-card .student-portal-security-note svg{flex:none;margin-top:1px}
+.student-access-card .student-portal-back{margin-top:15px;font-size:13px}
+.student-portal-result-frame{width:min(100%,820px)}
+.login-visual{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:42px 32px 55px;background:radial-gradient(ellipse at 82% 45%,#fff5d8 0, #fffaf0 34%,#fffefa 72%)}
+.login-illustration{display:block;width:min(100%,790px);max-height:68vh;overflow:visible}
+.login-visual>p{display:grid;justify-items:center;gap:4px;margin:8px 0 0;color:#707070;font-size:25px;line-height:1.28;text-align:center}
+.login-visual>p strong{color:#242424;font-size:25px;font-weight:700}
+.login-visual>p span{width:170px;height:15px;margin-top:8px;border-top:4px solid #ffc928;border-radius:50%;transform:rotate(-5deg)}
+@media(max-width:1100px){
+  .auth-screen.login-screen{padding:24px}
+  .login-frame{grid-template-columns:minmax(0,1fr);width:min(100%,640px);min-height:calc(100dvh - 48px);margin-inline:auto;border-radius:28px}
+  .auth-card.login-card{width:100%;max-width:560px;margin:auto;padding:52px 46px 40px}
+  .login-visual{display:none}
+}
+@media(max-width:600px){
+  .auth-screen.login-screen{display:grid;place-items:center;min-height:100svh;min-height:100dvh;padding:calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));background:#fbf9f2}
+  .login-frame{width:min(100%,520px);min-height:calc(100svh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border:1px solid #f0ede5;border-radius:22px;background:#fffefa;box-shadow:0 5px 18px #332b1710}
+  .auth-card.login-card{align-self:center;width:100%;max-width:none;margin:0;padding:32px 26px 24px}
+  .login-brand{gap:13px;margin-bottom:27px}
+  .login-brand>span{width:62px;height:60px;border-radius:17px}
+  .login-brand>span svg{width:30px;height:30px}
+  .login-brand strong{font-size:39px;letter-spacing:-1.9px}
+  .login-eyebrow{margin-bottom:10px;font-size:11px;letter-spacing:1.5px}
+  .login-card h1{font-size:30px;letter-spacing:-1px}
+  .login-copy{margin:11px 0 24px;font-size:14px;line-height:1.5}
+  .login-form{gap:15px}
+  .login-field{gap:7px;font-size:13px}
+  .login-input-wrap>svg{left:15px;width:20px;height:20px}
+  .login-input-wrap>input,.login-form .auth-password-wrap input{height:52px;padding-left:50px;border-radius:11px;font-size:16px}
+  .login-input-wrap .auth-password-toggle{right:6px;width:38px;height:38px}
+  .login-submit{height:56px;margin-top:3px;border-radius:11px;font-size:16px}
+  .login-portal-link{margin-top:17px;padding:8px 2px;font-size:12px}
+  .login-switch{margin-top:10px;padding-top:14px;font-size:13px}
+  .login-switch button{font-size:13px}
+  .login-footnote{margin:19px 0 0;font-size:10px}
+  .login-copyright{margin:11px 0 0;font-size:10px}
+  .student-access-card .student-portal-security-note{margin-top:16px;font-size:10px}
+  .student-access-card .student-portal-back{margin-top:12px;font-size:12px}
+}
+@media(max-width:380px){
+  .auth-card.login-card{padding:26px 20px 20px}
+  .login-brand{margin-bottom:23px}
+  .login-brand>span{width:54px;height:54px;border-radius:15px}
+  .login-brand strong{font-size:35px}
+  .login-card h1{font-size:27px}
+  .login-copy{margin-bottom:20px;font-size:13px}
+  .login-form{gap:13px}
+  .login-input-wrap>input,.login-form .auth-password-wrap input{height:49px}
+  .login-submit{height:52px}
+  .login-portal-link{font-size:11px}
+  .login-switch{font-size:12px}
+  .login-switch button{font-size:12px}
+  .login-footnote{font-size:9px}
+  .login-copyright{font-size:9px}
+  .student-access-card .student-portal-security-note{margin-top:13px;font-size:9px}
+  .student-access-card .student-portal-back{margin-top:10px;font-size:11px}
+}
+@media(max-width:600px) and (max-height:740px){
+  .auth-screen.login-screen{place-items:start center}
+  .login-frame{min-height:0}
+  .auth-card.login-card{align-self:start;padding-top:24px;padding-bottom:20px}
+  .login-brand{margin-bottom:19px}
+  .login-brand>span{width:50px;height:50px;border-radius:14px}
+  .login-brand>span svg{width:25px;height:25px}
+  .login-brand strong{font-size:33px}
+  .login-eyebrow{margin-bottom:8px}
+  .login-card h1{font-size:26px}
+  .login-copy{margin:8px 0 17px;font-size:13px}
+  .login-form{gap:11px}
+  .login-input-wrap>input,.login-form .auth-password-wrap input{height:47px}
+  .login-submit{height:50px}
+  .login-portal-link{margin-top:13px}
+  .login-switch{margin-top:7px;padding-top:10px}
+  .login-footnote{margin-top:13px}
+  .login-copyright{margin-top:8px}
+  .student-access-card .student-portal-security-note{margin-top:10px}
+  .student-access-card .student-portal-back{margin-top:7px}
+}
