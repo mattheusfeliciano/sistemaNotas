@@ -14,6 +14,7 @@ Aplicação web para professores organizarem turmas, alunos, avaliações e freq
 - Curso Informática Profissional com seis matérias; Word, Excel e PowerPoint formam a média de Office, que conta uma vez na média final.
 - Médias, classificação de desempenho, exportação CSV e backup/restauração em JSON.
 - Autenticação de professores e isolamento dos dados com Row Level Security (RLS).
+- Portal individual de consulta de notas e links dos materiais, com código e PIN emitidos/revogados pela Gestão.
 
 ## Tecnologias
 
@@ -37,6 +38,7 @@ Os limites comerciais podem mudar. Os valores abaixo foram conferidos em dezembr
 - **Supabase Free:** até dois projetos gratuitos por organização/conta elegível; 500 MB de banco por projeto; 5 GB de egress e 5 GB de egress em cache; 1 GB de arquivos; até 50 mil usuários ativos mensais. Projetos com pouca atividade podem ser pausados após uma semana. O plano não inclui backups automáticos do banco. Isso torna necessário manter backups próprios e aceitar que o primeiro acesso após uma pausa pode exigir a retomada do projeto. [Limites e cobrança do Supabase](https://supabase.com/docs/guides/platform/billing-on-supabase) · [Planos do Supabase](https://supabase.com/pricing).
 - **Cloudflare Pages Free:** até 500 builds por mês, um build simultâneo, 20 mil arquivos por site e 25 MiB por arquivo. Deploys antigos são retidos por 30 dias, exceto os 100 mais recentes e o deploy de produção atual. [Limites do Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/).
 - **Arquitetura atual:** Pages serve o frontend estático e o navegador acessa o Supabase diretamente com a chave publicável. Não há backend próprio neste repositório para tarefas privilegiadas, integrações que dependam de segredo, filas ou processamento demorado. Quando esses casos aparecerem, implemente-os em Edge Functions/Workers e mantenha as credenciais fora do bundle do navegador. Se Pages Functions forem adicionadas, elas passam a seguir os limites de Workers.
+- **Portal do aluno:** consultas usam a Edge Function `student-portal` e consomem a cota de execução do plano Supabase. A função é necessária para manter credenciais, rate limit e dados de notas fora de consultas anônimas diretas.
 - **Operação e proteção de dados:** no plano gratuito do Supabase não há backup automático do banco. A exportação JSON do app é manual e contém dados pessoais; não é um substituto automático para backup restaurável e testado. O app também depende de disponibilidade e quotas compartilhadas dos provedores gratuitos.
 
 Essas cotas são adequadas para desenvolvimento, pilotos e uso pequeno, desde que o projeto seja acompanhado. Antes de depender dele para operação contínua com dados importantes, configure cópias de segurança verificáveis, monitore consumo e disponibilidade e avalie um plano com backups e sem pausa por inatividade.
@@ -81,6 +83,7 @@ O terminal informa o endereço local, geralmente `http://localhost:5173`.
    - [`202612140010_teacher_own_classes_and_catalog_visibility.sql`](supabase/migrations/202612140010_teacher_own_classes_and_catalog_visibility.sql)
    - [`202612140011_student_profiles_and_enrollments.sql`](supabase/migrations/202612140011_student_profiles_and_enrollments.sql)
    - [`202612140012_student_documents_and_module_materials.sql`](supabase/migrations/202612140012_student_documents_and_module_materials.sql)
+   - [`202612140013_student_portal_access.sql`](supabase/migrations/202612140013_student_portal_access.sql)
 3. Em um banco existente, não execute a migration inicial de novo. Confira o schema atual e aplique apenas as migrations ainda pendentes. Uma migration já executada não deve ser reaplicada.
 4. Ative o provedor **Email** em **Authentication → Sign In / Providers**.
 5. Configure **Authentication → URL Configuration** com o endereço local e os domínios publicados/preview usados no projeto.
@@ -101,11 +104,26 @@ where auth_user.id = profile.id
   and lower(auth_user.email) = lower('EMAIL_DA_GESTAO');
 ```
 
-A migration `202612140008_school_staff_management.sql` adiciona os RPCs protegidos usados pela tela **Gestão da escola** para listar contas e vincular professores. A migration `202612140009_management_only_teacher_catalog.sql` restringe a escrita no catálogo de professores à gestão. A migration `202612140010_teacher_own_classes_and_catalog_visibility.sql` limita professores a consultar o próprio cadastro e garante que novas turmas fiquem vinculadas à conta do professor que as criou; a gestão continua podendo selecionar qualquer professor. Se a 008 já foi aplicada, execute as migrations 009 e 010, nessa ordem. O portal do aluno e os códigos individuais de acesso ainda não foram implementados.
+A migration `202612140008_school_staff_management.sql` adiciona os RPCs protegidos usados pela tela **Gestão da escola** para listar contas e vincular professores. A migration `202612140009_management_only_teacher_catalog.sql` restringe a escrita no catálogo de professores à gestão. A migration `202612140010_teacher_own_classes_and_catalog_visibility.sql` limita professores a consultar o próprio cadastro e garante que novas turmas fiquem vinculadas à conta do professor que a criou; a gestão continua podendo selecionar qualquer professor. Se a 008 já foi aplicada, execute as migrations 009 e 010, nessa ordem.
 
 A migration `202612140011_student_profiles_and_enrollments.sql` separa o registro permanente do aluno da matrícula por turma e preserva cada cadastro atual durante a conversão. Cadastros legados são migrados um para um, sem unir alunos apenas por nomes iguais. A Gestão e os professores com acesso a uma matrícula podem consultar o perfil; o número de chamada permanece na matrícula. Encerrar uma matrícula preserva notas e frequência; para mover ou rematricular, selecione o cadastro existente ao adicionar o aluno. Em bancos que já aplicaram até a 010, aplique somente a 011 antes da 012.
 
 A migration `202612140012_student_documents_and_module_materials.sql` cria um bucket privado para PDFs de até 10 MB e metadados de certificados/documentos. Somente a Gestão pode enviar e excluir; Gestão e professores com acesso a uma turma vinculada ao aluno podem consultar e baixar por URL assinada temporária. A mesma migration adiciona links HTTPS de `drive.google.com` e `docs.google.com` aos módulos; professores só podem alterá-los em turmas acessíveis. O compartilhamento final dos materiais continua sujeito às permissões configuradas no próprio Google Drive. Para bancos que já receberam a 011, aplique apenas a 012.
+
+A migration `202612140013_student_portal_access.sql` adiciona credenciais individuais, hashes de PIN/código e contadores de tentativas. A tela pública não consulta tabelas diretamente: a Edge Function `student-portal` verifica a credencial e devolve somente notas, turmas e links dos materiais do perfil validado. A Gestão pode gerar/trocar e revogar o acesso pelo perfil do aluno; o código e o PIN são exibidos uma vez. Aplicar depois da 012.
+
+#### Publicar o portal do aluno
+
+Depois de aplicar as migrations 011, 012 e 013 em ordem, configure um segredo aleatório de pelo menos 32 caracteres para proteger os identificadores usados no rate limit e publique a função:
+
+```bash
+supabase secrets set PORTAL_RATE_LIMIT_SECRET="$(openssl rand -hex 32)"
+supabase functions deploy student-portal
+```
+
+O Supabase injeta `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` no ambiente da função. A chave `service_role` permanece no ambiente seguro do Supabase; nunca a coloque em variáveis `VITE_*`. A função desativa a validação JWT do gateway para permitir consultas dos alunos, mas valida a sessão e o papel de gestão dentro da própria função antes de emitir ou revogar credenciais. Os RPCs privilegiados só aceitam chamadas do papel `service_role`.
+
+O MVP do portal mostra notas e links de materiais associados às turmas do aluno. Os PDFs de documentos/certificados continuam privados para a equipe; não são expostos pelo portal nesta etapa. Links do Drive seguem as permissões de compartilhamento definidas no Google Drive.
 
 ## Deploy
 

@@ -1,8 +1,8 @@
 # Andamento do projeto Ponto
 
-**Última atualização:** 14/12/2026  
+**Última atualização:** 15/12/2026
 **Branch:** `main`  
-**Último commit:** `1c47684` — `feat: organiza gestão escolar e equipe`
+**Último commit anterior à etapa atual:** `4090304` — `docs: atualiza roteiro de documentos e materiais`
 **Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140010_teacher_own_classes_and_catalog_visibility.sql`
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
@@ -31,25 +31,23 @@ Ponto é um painel web para gestão de turmas, alunos, módulos, notas, frequên
 - Professor vê somente o próprio cadastro e é associado automaticamente à turma que cria; RLS valida a associação (migration 010 aplicada).
 - Cadastro permanente do aluno separado das matrículas por turma, com seleção de cadastro existente ao matricular novamente.
 - Encerramento de matrícula preserva notas e frequência; número de chamada pertence à matrícula.
+- Documentos/certificados PDF em bucket privado e materiais do módulo por links do Google Drive (migration 012 preparada).
+- Portal de aluno em consulta por código e PIN revogáveis, com Edge Function, escopo individual de dados e proteção contra tentativas (migration 013 preparada).
 
 ## Etapa em andamento / último ponto
 
 O usuário confirmou que as migrations 008 a 010 foram aplicadas e que o aviso de vínculo de professor foi resolvido. O commit `1c47684` registra gestão escolar, controle de acesso e o botão para mostrar/ocultar senha. O commit `ac8f3d2` implementa perfis permanentes e matrículas separadas (migration 011). O commit `eecc1eb` registra documentos privados e materiais por módulo (migration 012).
 
-Continuam **não implementados**:
-
-- portal de consulta de notas e downloads para alunos, sem conta tradicional.
-
-Conclusão de arquitetura já recomendada: o portal do aluno pode dispensar conta e senha tradicionais, mas não pode ser anônimo. Usar credencial individual aleatória e revogável (código + segundo fator/PIN), proteção contra tentativas, validação no servidor e resposta contendo apenas os dados daquele aluno. Não expor consultas `anon` às tabelas de notas/alunos nem usar ID sequencial, chamada, data de nascimento ou CPF como segredo.
+Portal implementado para consultar notas e links de materiais, sem conta ou senha tradicional. A validação ocorre na Edge Function; credenciais aleatórias e revogáveis ficam guardadas apenas como hashes no banco. Não há consultas `anon` diretas às tabelas de notas/alunos. PDFs pessoais e certificados continuam visíveis somente à equipe.
 
 ## Próxima etapa sugerida
 
 Continuar nesta ordem:
 
 1. Aplicar a migration 011 no Supabase e conferir a conversão e o fluxo de rematrícula.
-2. Aplicar a migration 012 e validar upload/download de PDF, regras de acesso e links de materiais.
-3. Implementar portal somente leitura de aluno com código individual aleatório e PIN, validação no servidor, proteção contra tentativas e revogação.
-4. Ampliar com relatórios e auditoria, sem aplicar SQL remotamente.
+2. Aplicar migrations 012 e 013, uma de cada vez, depois de confirmar a 011; publicar a Edge Function e configurar o segredo conforme o README.
+3. Simular ponta a ponta: emissão pela Gestão, consulta válida, PIN incorreto/bloqueio, escopo dos dados e materiais, revogação.
+4. Depois de validar o portal, seguir com histórico de alterações de notas/frequência ou relatórios.
 
 Para arquivos: metadados de documentos/materiais em tabelas próprias; documentos pessoais em bucket privado; downloads por URL assinada de curta duração depois de validar permissão. Links do Drive são aceitáveis para material de aula, mas links “qualquer pessoa com o link” podem ser repassados e não devem guardar certificados ou documentos pessoais.
 
@@ -58,11 +56,13 @@ Para arquivos: metadados de documentos/materiais em tabelas próprias; documento
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
 - Migration 011 `202612140011_student_profiles_and_enrollments.sql` está pendente de aplicação manual.
 - Migration 012 `202612140012_student_documents_and_module_materials.sql` está preparada e pendente de aplicação manual; aplique depois da 011.
-- O portal do aluno não foi implementado; planejar autenticação individual com escopo mínimo e sem consultas anônimas às notas.
+- Migration 013 `202612140013_student_portal_access.sql` está preparada e pendente de aplicação manual depois da 012.
+- A Edge Function `supabase/functions/student-portal/index.ts` exige deploy manual via Supabase CLI e o segredo `PORTAL_RATE_LIMIT_SECRET`; ainda não foi implantada no projeto remoto.
+- O portal retorna apenas notas e materiais das matrículas vinculadas ao perfil validado. PDFs privados continuam restritos à equipe.
 
-## Alterações locais na última retomada
+## Alterações locais na etapa atual
 
-Etapas de cadastro permanente/matrícula e documentos/materiais foram implementadas e commitadas. `npm run build` e `git diff --check` passaram para a etapa 012; a migration precisa ser aplicada manualmente antes de usar os recursos conectados ao Supabase. O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar.
+As etapas de cadastro permanente/matrícula e documentos/materiais foram commitadas (`ac8f3d2`, `eecc1eb` e documentação em `4090304`). O portal foi implementado localmente; migration 013 e publicação da função estão pendentes. Esta etapa será commitada após validação local. O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar.
 
 ## Validação registrada
 
@@ -76,6 +76,7 @@ Etapas de cadastro permanente/matrícula e documentos/materiais foram implementa
 - Perfis permanentes, matrícula reutilizável e encerramento sem apagar notas/frequência implementados. `npm run build` e `git diff --check` passaram; migration 011 ainda não foi aplicada ou validada no Supabase remoto.
 - Documentos e certificados: bucket privado (10 MB/PDF), permissões de gestão/professor e links de materiais por módulo via Drive. Migration 012 não foi aplicada remotamente.
 - Build de produção da etapa 012 passou (`tsc -b && vite build`); o bundle principal (573,64 kB) gera o aviso conhecido do Vite sobre divisão de chunks acima de 500 kB.
+- Portal: build do frontend e `git diff --check` passaram; falta simular com Supabase e implantar a migration/função. A função Deno não é coberta pelo build Vite, e Supabase CLI/Deno não estão disponíveis neste ambiente.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto

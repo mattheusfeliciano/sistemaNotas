@@ -1,1 +1,4 @@
 project_id = "notas-crcursos"
+
+[functions.student-portal]
+verify_jwt = false
