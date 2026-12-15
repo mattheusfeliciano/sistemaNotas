@@ -3,7 +3,7 @@
 **Última atualização:** 15/12/2026
 **Branch:** `main`  
 **Último commit:** `3889f69` — `feat: cria portal privado de consulta do aluno`
-**Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140010_teacher_own_classes_and_catalog_visibility.sql`
+**Migrations aplicadas no Supabase segundo confirmação do usuário:** até `202612140013_student_portal_access.sql` (migrations 011–013 recém-confirmadas)
 
 Este arquivo é o ponto de retomada. Atualize-o ao terminar cada etapa significativa, incluindo código alterado, validação, migrations ainda não aplicadas e próxima ação concreta.
 
@@ -31,8 +31,9 @@ Ponto é um painel web para gestão de turmas, alunos, módulos, notas, frequên
 - Professor vê somente o próprio cadastro e é associado automaticamente à turma que cria; RLS valida a associação (migration 010 aplicada).
 - Cadastro permanente do aluno separado das matrículas por turma, com seleção de cadastro existente ao matricular novamente.
 - Encerramento de matrícula preserva notas e frequência; número de chamada pertence à matrícula.
-- Documentos/certificados PDF em bucket privado e materiais do módulo por links do Google Drive (migration 012 preparada).
-- Portal de aluno em consulta por código e PIN revogáveis, com Edge Function, escopo individual de dados e proteção contra tentativas (migration 013 preparada).
+- Documentos/certificados PDF em bucket privado e materiais do módulo por links do Google Drive (migration 012 aplicada segundo confirmação do usuário).
+- Portal de aluno em consulta por código e PIN revogáveis, com Edge Function, escopo individual de dados e proteção contra tentativas (migration 013 aplicada segundo confirmação do usuário).
+- Seção geral “Alunos” para equipe: pesquisa por nome, notas por módulo e presença/faltas percentuais por matrícula, restrita às turmas que a conta pode acessar.
 
 ## Etapa em andamento / último ponto
 
@@ -44,25 +45,31 @@ Portal implementado para consultar notas e links de materiais, sem conta ou senh
 
 Continuar nesta ordem:
 
-1. Aplicar a migration 011 no Supabase e conferir a conversão e o fluxo de rematrícula.
-2. Aplicar migrations 012 e 013, uma de cada vez, depois de confirmar a 011; publicar a Edge Function e configurar o segredo conforme o README.
-3. Simular ponta a ponta: emissão pela Gestão, consulta válida, PIN incorreto/bloqueio, escopo dos dados e materiais, revogação.
-4. Depois de validar o portal, seguir com histórico de alterações de notas/frequência ou relatórios.
+1. Conferir no app a conversão dos cadastros e o fluxo de rematrícula após a migration 011.
+2. Simular ponta a ponta o portal: emissão pela Gestão, consulta válida, PIN incorreto/bloqueio, escopo dos dados e materiais, revogação.
+3. Depois de validar o portal, seguir com histórico de alterações de notas/frequência ou relatórios.
 
 Para arquivos: metadados de documentos/materiais em tabelas próprias; documentos pessoais em bucket privado; downloads por URL assinada de curta duração depois de validar permissão. Links do Drive são aceitáveis para material de aula, mas links “qualquer pessoa com o link” podem ser repassados e não devem guardar certificados ou documentos pessoais.
 
 ## Migrations e estado do Supabase
 
 - Migrations 007 a 010 foram confirmadas como aplicadas pelo usuário.
-- Migration 011 `202612140011_student_profiles_and_enrollments.sql` está pendente de aplicação manual.
-- Migration 012 `202612140012_student_documents_and_module_materials.sql` está preparada e pendente de aplicação manual; aplique depois da 011.
-- Migration 013 `202612140013_student_portal_access.sql` está preparada e pendente de aplicação manual depois da 012.
-- A Edge Function `supabase/functions/student-portal/index.ts` exige deploy manual via Supabase CLI e o segredo `PORTAL_RATE_LIMIT_SECRET`; ainda não foi implantada no projeto remoto.
+- Migrations 011 `202612140011_student_profiles_and_enrollments.sql`, 012 `202612140012_student_documents_and_module_materials.sql` e 013 `202612140013_student_portal_access.sql` foram confirmadas como aplicadas pelo usuário, em ordem.
+- Não há migration pendente registrada neste momento.
+- O usuário confirmou configuração de `PORTAL_RATE_LIMIT_SECRET` e publicação da Edge Function `student-portal` no projeto remoto.
 - O portal retorna apenas notas e materiais das matrículas vinculadas ao perfil validado. PDFs privados continuam restritos à equipe.
 
 ## Etapa atual
 
-Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário pediu que cada etapa concluída durante “continue” seja registrada em commit antes de avançar. Próximo passo depende de aplicar as migrations 011–013 e publicar/testar a Edge Function no projeto Supabase.
+Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram commitados (`ac8f3d2`, `eecc1eb`, `4090304`, `3889f69`). O usuário confirmou migrations 011–013, configuração do segredo e deploy da função. A chamada remota com código/PIN fictícios retornou `401` com a mensagem genérica esperada para credencial inválida, sem dados pessoais; isso confirma execução do endpoint e acesso ao RPC. Próxima etapa: emitir credencial de teste pela gestão e validar consulta, escopo, materiais e revogação pela interface, sem compartilhar código/PIN.
+
+Nesta tarefa foi adicionada a seção geral de alunos, com busca por nome/turma/curso, notas por matrícula e percentuais calculados apenas sobre chamadas já registradas até hoje. Não exige migration; usa os dados já filtrados pelas políticas RLS. Alterações locais ainda não commitadas.
+
+Também foi criado um spinner compartilhado com animação de livrinho e brilhos para estados de carregamento de tela, botões, formulários, salvamento de notas, consulta de equipe e diálogos. A animação respeita `prefers-reduced-motion`.
+
+Nesta etapa, o frontend foi preparado como PWA instalável no iPhone: manifest, ícone, metadados de app web, service worker com cache restrito a arquivos estáticos locais e verificação de versão ao abrir/retornar ao app. Uma atualização fica aguardando confirmação do usuário antes de ativar e recarregar. Foi adicionado aviso de instalação no iPhone e ajustes mobile com `viewport-fit=cover`, unidades dinâmicas de altura e áreas seguras do iOS. Nenhuma resposta do Supabase é cacheada; o sistema ainda exige conexão para consultar e salvar informações. Não há migration nem mudança no banco. O usuário precisará publicar esta versão no Cloudflare Pages para instalar no iPhone pelo domínio HTTPS.
+
+Na etapa seguinte, foi adicionada navegação inferior fixa no mobile com Turmas, Alunos, Frequência, Materiais e Configurações; a sidebar e as abas de desktop foram mantidas. Em celular, as abas internas da turma ficam na barra inferior para reduzir duplicidade. Frequência/Materiais abrem a turma já selecionada ou a primeira turma visível para a conta; nenhuma nova permissão foi concedida e a consulta continua limitada pelo escopo de `data.classes` carregado sob RLS. Não há migration. A validação de build está registrada abaixo.
 
 ## Validação registrada
 
@@ -73,11 +80,17 @@ Cadastro permanente/matrícula, documentos/materiais e portal do aluno foram com
 - Nesta etapa: professor vê apenas seu próprio cadastro, não escolhe outros professores e tem o vínculo aplicado automaticamente ao criar turma. Migration 010 também protege leitura e gravação por RLS. `npm run build` e `git diff --check` passaram; bundle principal segue acima de 500 kB.
 - Correção do aviso de vínculo: ao abrir criação/edição de turma, busca o registro novamente via Supabase RLS; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
 - Olho de senha aplicado no login/cadastro; `npm run build` e `git diff --check` passaram. Bundle principal acima de 500 kB.
-- Perfis permanentes, matrícula reutilizável e encerramento sem apagar notas/frequência implementados. `npm run build` e `git diff --check` passaram; migration 011 ainda não foi aplicada ou validada no Supabase remoto.
-- Documentos e certificados: bucket privado (10 MB/PDF), permissões de gestão/professor e links de materiais por módulo via Drive. Migration 012 não foi aplicada remotamente.
+- Perfis permanentes, matrícula reutilizável e encerramento sem apagar notas/frequência implementados. `npm run build` e `git diff --check` passaram. Aplicação da migration 011 confirmada pelo usuário em 15/12/2026; conversão ainda precisa de conferência funcional.
+- Documentos e certificados: bucket privado (10 MB/PDF), permissões de gestão/professor e links de materiais por módulo via Drive. Migration 012 confirmada como aplicada pelo usuário em 15/12/2026.
+- Migration 013 confirmada como aplicada pelo usuário em 15/12/2026. Naquele momento ainda faltavam segredo e deploy; ambos foram confirmados depois, e a função recebeu um probe remoto inválido com resposta esperada.
+- Atualização em 15/12/2026: usuário confirmou que configurou `PORTAL_RATE_LIMIT_SECRET` e publicou `student-portal`. Probe remoto autenticado pela chave publicável com credencial de teste inválida retornou HTTP 401 e mensagem genérica esperada. `npm run build` e `git diff --check` passaram; bundle principal em 597,86 kB com aviso conhecido do Vite acima de 500 kB. Falta validar uma credencial válida, escopo dos dados e revogação pela UI; não reutilizar credenciais reais ativas sem considerar que gerar outra substitui a anterior.
 - Build de produção da etapa 012 passou (`tsc -b && vite build`); o bundle principal (573,64 kB) gera o aviso conhecido do Vite sobre divisão de chunks acima de 500 kB.
-- Portal: build do frontend e `git diff --check` passaram; falta simular com Supabase e implantar a migration/função. A função Deno não é coberta pelo build Vite, e Supabase CLI/Deno não estão disponíveis neste ambiente.
+- Portal: build do frontend e `git diff --check` passaram; migrations 011–013, segredo e publicação da Edge Function foram confirmados. O probe inválido retornou 401 como esperado; falta validar consulta com credencial válida, permissões da Gestão e revogação pela interface. A função Deno não é coberta pelo build Vite.
 - Commit `3889f69`: portal por código/PIN, emissão/revogação, consulta individual, migrations e documentação. Build passou; o bundle principal ficou em 585,60 kB (aviso do Vite acima de 500 kB). Nenhuma migration foi aplicada no Supabase nesta etapa.
+- Seção geral de alunos: `npm run build` e `git diff --check` passaram. Bundle principal em 591,73 kB; Vite segue mostrando o aviso de chunk acima de 500 kB. Não há migration nova.
+- Spinner visual: `npm run build` e `git diff --check` passaram. Bundle principal em 592,71 kB; permanece o aviso do Vite acima de 500 kB. Não houve nova dependência nem migration.
+- PWA/mobile iPhone: `npm run build` e `git diff --check` passaram. Artefatos PWA estão presentes em `dist`; o bundle principal ficou em 595,71 kB e mantém o aviso existente do Vite acima de 500 kB. Fluxo de instalação foi conferido contra as instruções atuais da Apple, mas não foi possível executar no iPhone neste ambiente. Sem migration. Publicação HTTPS necessária para registrar o service worker e instalar.
+- Navegação mobile: `npm run build` e `git diff --check` passaram; bundle principal 597,86 kB com aviso Vite acima de 500 kB. Menu inferior de cinco itens em telas até 740 px, safe area, avisos/toasts elevados para não ficarem atrás da barra, opções contextuais para frequência/materiais; desktop mantém a sidebar. Dados seguem sob escopo RLS já aplicado, sem migration.
 - Os arquivos `AGENTS.md` e `PROJECT_STATUS.md` foram criados para estabelecer regras de trabalho e preservar o ponto de retomada.
 
 ## Alertas de contexto

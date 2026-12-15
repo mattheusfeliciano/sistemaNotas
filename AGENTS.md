@@ -34,7 +34,7 @@ Estas regras valem para alterações futuras neste repositório. Antes de começ
 - O usuário aplica migrations manualmente no Supabase. Não conectar, alterar ou aplicar SQL remotamente; ao concluir, informar nome e ordem da migration pendente.
 - Atualize tipos, serviços e documentação que dependam do schema, sem remover políticas ou restrições existentes.
 - O projeto está limitado a uma escola: gestão acessa as turmas da escola e professor acessa as próprias turmas ou aquelas ligadas à sua conta. Não adicione complexidade de organizações/multi-tenant sem solicitação.
-- O portal do aluno sem conta tradicional ainda não existe. Não abra acesso direto `anon`; qualquer implementação deve validar código no servidor e limitar a resposta ao próprio aluno.
+- O portal do aluno sem conta tradicional já existe com código aleatório revogável e PIN, validação na Edge Function e resposta limitada ao próprio perfil. Preserve essa validação no servidor e não abra acesso direto `anon` às tabelas de alunos/notas.
 
 ## Modo de execução
 

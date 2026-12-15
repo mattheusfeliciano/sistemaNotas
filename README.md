@@ -15,6 +15,7 @@ Aplicação web para professores organizarem turmas, alunos, avaliações e freq
 - Médias, classificação de desempenho, exportação CSV e backup/restauração em JSON.
 - Autenticação de professores e isolamento dos dados com Row Level Security (RLS).
 - Portal individual de consulta de notas e links dos materiais, com código e PIN emitidos/revogados pela Gestão.
+- Seção geral de alunos com busca por nome, notas por módulo e percentuais de presença/faltas por matrícula.
 
 ## Tecnologias
 
@@ -136,6 +137,14 @@ O frontend pode ser publicado no Cloudflare Pages:
 | Node.js | `22` |
 
 Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` no ambiente de Production e Preview do Pages. Essas variáveis são incorporadas ao frontend no build; faça um novo deploy quando alterá-las.
+
+### Instalar no iPhone e receber atualizações
+
+O Ponto é publicado como PWA. No iPhone, abra o endereço publicado no Safari, toque em **Compartilhar → Adicionar à Tela de Início**, habilite **Abrir como App da Web** e toque em **Adicionar**. O ícone do Ponto ficará na tela inicial. A interface mostra essa orientação quando acessada no Safari ainda não instalado.
+
+Depois de um deploy novo, o Ponto verifica a versão ao abrir ou voltar ao primeiro plano. Quando encontra uma atualização, exibe **Atualizar agora**; ao confirmar, o app ativa a versão nova e recarrega. Não é necessário baixar pela App Store nem reinstalar. A instalação inicial e essa confirmação são manuais no iPhone.
+
+O service worker mantém apenas recursos estáticos do próprio site e não armazena respostas do Supabase, notas, frequência ou documentos. O uso do sistema e a sincronização de dados exigem internet; o cache do app não é um modo offline para trabalhar com dados escolares. No Cloudflare Pages, `index.html`, manifest e service worker são servidos sem cache prolongado para permitir detectar deploys novos.
 
 ### Automatizar migrations no GitHub
 

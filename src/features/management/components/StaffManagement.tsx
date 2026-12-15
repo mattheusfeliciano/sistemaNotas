@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { LoaderCircle, RefreshCw, UsersRound } from 'lucide-react'
+import { RefreshCw, UsersRound } from 'lucide-react'
+import LoadingSpinner from '../../../components/feedback/LoadingSpinner'
 import type { CatalogItem } from '../../../types'
 import { useLocale } from '../../../contexts/LocaleContext'
 import {
@@ -67,7 +68,7 @@ export default function StaffManagement({ teachers, currentUserId }: StaffManage
   return <section className="settings-section staff-management">
     <div className="settings-section-heading"><h3>{t('Equipe da escola')}</h3><p>{t('Aprove contas, defina papéis e associe professores às turmas.')}</p></div>
     <div className="staff-management-summary"><UsersRound size={17} /><span>{members.length} {t(members.length === 1 ? 'conta cadastrada' : 'contas cadastradas')}</span><button type="button" className="button button-outline" onClick={() => void loadMembers()} disabled={loading}><RefreshCw size={14} />{t('Atualizar')}</button></div>
-    {loading && <p className="form-description staff-state"><LoaderCircle className="spin" size={16} /> {t('Carregando contas…')}</p>}
+    {loading && <p className="form-description staff-state"><LoadingSpinner size="small" /> {t('Carregando contas…')}</p>}
     {loadingError && <div className="staff-state"><p className="form-error" role="alert">{t('Não foi possível carregar a equipe. Verifique a migration de gestão e tente novamente.')}</p><button type="button" className="button button-light" onClick={() => void loadMembers()}>{t('Tentar novamente')}</button></div>}
     {!loading && !loadingError && members.length === 0 && <p className="form-description staff-state">{t('Ainda não há contas cadastradas.')}</p>}
     {feedback && <p className="settings-success" role="status">{feedback}</p>}
@@ -81,7 +82,7 @@ export default function StaffManagement({ teachers, currentUserId }: StaffManage
           <label className="field-label">{t('Perfil')}<select aria-label={`${t('Perfil de')} ${member.email}`} value={member.staff_role} disabled={busy} onChange={(event) => void updateMember(member, 'role', event.target.value)}><option value="professor">{t('Professor')}</option><option value="gestao">{t('Gestão')}</option></select></label>
           <label className="field-label">{t('Acesso')}<select aria-label={`${t('Acesso de')} ${member.email}`} value={member.staff_status} disabled={busy} onChange={(event) => void updateMember(member, 'status', event.target.value)}><option value="pendente">{t('Pendente')}</option><option value="ativo">{t('Ativo')}</option><option value="bloqueado">{t('Bloqueado')}</option></select></label>
           {member.staff_role === 'professor' && member.staff_status === 'ativo' && <label className="field-label">{t('Professor do catálogo')}<select aria-label={`${t('Vínculo de professor para')} ${member.email}`} value={member.teacher_catalog_id ?? ''} disabled={busy} onChange={(event) => void updateMember(member, 'teacher', event.target.value)}><option value="">{t('Sem vínculo')}</option>{availableTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>}
-          {busy && <span className="staff-saving"><LoaderCircle className="spin" size={15} />{t('Salvando…')}</span>}
+          {busy && <span className="staff-saving"><LoadingSpinner size="small" />{t('Salvando…')}</span>}
         </div>
         {member.staff_role === 'professor' && member.staff_status === 'ativo' && !teachers.length && <p className="form-description">{t('Cadastre o nome do professor em Configurações → Preferências para vincular as turmas.')}</p>}
       </article>

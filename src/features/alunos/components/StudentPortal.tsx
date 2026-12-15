@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, BookOpen, ExternalLink, GraduationCap, LoaderCircle, LockKeyhole, Search } from 'lucide-react'
+import { ArrowLeft, BookOpen, ExternalLink, GraduationCap, LockKeyhole, Search } from 'lucide-react'
+import LoadingSpinner from '../../../components/feedback/LoadingSpinner'
 import { useLocale } from '../../../contexts/LocaleContext'
 import type { Scores } from '../../../types'
 import { courseAverage, moduleAverage } from '../../../utils/grades'
@@ -52,7 +53,7 @@ export default function StudentPortal({ onBack }: { onBack: () => void }) {
         <label className="field-label">{t('Código de acesso')}<input name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} required maxLength={32} placeholder="Ex.: ABCDE-FGHIJ-KLMNP-QRSTU" /></label>
         <label className="field-label">{t('PIN de 8 dígitos')}<input name="pin" type="password" inputMode="numeric" autoComplete="off" required pattern="[0-9]{8}" minLength={8} maxLength={8} /></label>
         {error && <p className="auth-error" role="alert">{error}</p>}
-        <button className="button button-dark auth-submit" type="submit" disabled={busy}>{busy ? <><LoaderCircle className="spin" size={16} />{t('Consultando…')}</> : <>{t('Consultar')} <Search size={16} /></>}</button>
+        <button className="button button-dark auth-submit" type="submit" disabled={busy}>{busy ? <><LoadingSpinner size="small" />{t('Consultando…')}</> : <>{t('Consultar')} <Search size={16} /></>}</button>
       </form>
       <p className="auth-footnote"><LockKeyhole size={14} /> {t('Seus dados são privados. Após várias tentativas, o acesso fica temporariamente bloqueado.')}</p>
     </> : <>

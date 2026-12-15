@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ExternalLink, Link2, LoaderCircle, Trash2 } from 'lucide-react'
+import { ExternalLink, Link2, Trash2 } from 'lucide-react'
+import LoadingSpinner from '../../../components/feedback/LoadingSpinner'
 import ConfirmDialog from '../../../components/overlays/ConfirmDialog'
 import { useLocale } from '../../../contexts/LocaleContext'
 import type { ModuleMaterial } from '../../../types'
@@ -68,7 +69,7 @@ export default function ModuleMaterialsManager({ materials: initialMaterials, on
       <label className="field-label">{t('Título do material')}<input name="title" maxLength={120} placeholder={t('Ex.: Apostila do módulo')} required /></label>
       <label className="field-label">{t('Link do Google Drive')}<input name="driveUrl" type="url" inputMode="url" maxLength={2048} placeholder="https://drive.google.com/..." required /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <button className="button button-dark" type="submit" disabled={busy}>{busy ? <><LoaderCircle className="spin" size={15} />{t('Salvando…')}</> : <><Link2 size={15} />{t('Adicionar link')}</>}</button>
+      <button className="button button-dark" type="submit" disabled={busy}>{busy ? <><LoadingSpinner size="small" />{t('Salvando…')}</> : <><Link2 size={15} />{t('Adicionar link')}</>}</button>
     </form>
     {materials.length === 0 ? <p className="form-description module-materials-empty">{t('Ainda não há materiais neste módulo.')}</p> : <ul className="module-material-list">{materials.map((material) => <li key={material.id}><Link2 size={16} /><span><strong>{material.title}</strong><small>{material.driveUrl}</small></span><a href={material.driveUrl} target="_blank" rel="noopener noreferrer" aria-label={t('Abrir material em nova aba')} title={t('Abrir material em nova aba')}><ExternalLink size={16} /></a><button type="button" disabled={busy} aria-label={t('Remover material')} title={t('Remover material')} onClick={() => setPendingRemoval(material)}><Trash2 size={16} /></button></li>)}</ul>}
     {pendingRemoval && <ConfirmDialog title={t('Remover material?')} description={t('Remover este link do módulo?')} confirmLabel={t('Remover material')} onCancel={() => setPendingRemoval(null)} onConfirm={removeMaterial} />}
